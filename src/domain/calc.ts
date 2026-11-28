@@ -1,0 +1,392 @@
+import type {
+  Asset,
+  BalanceCheck,
+  Frequency,
+  Income,
+  Loan,
+  MaintenanceTask,
+  Payment,
+  Project,
+  Savings,
+  TaskRecurrence,
+} from './types.js';
+
+// Pure calculations, kept free of DOM and i18n so they are easy to test.
+
+const DAY_MS = 86_400_000;
+
+export function todayIso(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
+export function addDaysIso(iso: string, days: number): string {
+  return new Date(Date.parse(iso) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+export function daysBetween(fromIso: string, toIso: string): number {
+  return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / DAY_MS);
+}
+
+/** Negative when overdue. */
+export function daysUntil(iso: string): number {
+  return daysBetween(todayIso(), iso);
+}
+
+const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
+
+const clampPercent = (value: number): number => Math.min(100, Math.max(0, value));
+
+export function toMonthlyOre(amountOre: number, frequency: Frequency): number {
+  switch (frequency) {
+    case 'yearly':
+      return amountOre / 12;
+    case 'quarterly':
+      return amountOre / 3;
+    default:
+      return amountOre;
+  }
+}
+
+export function toAnnualOre(amountOre: number, frequency: Frequency): number {
+  return toMonthlyOre(amountOre, frequency) * 12;
+}
+
+/** part / whole as a percentage, clamped to 0–100. */
+export function shareOf(part: number, whole: number): number {
+  if (whole <= 0) return 0;
+  return clampPercent((part / whole) * 100);
+}
+
+export function totalDebtOre(loans: Loan[]): number {
+  return sum(loans.map((loan) => loan.balanceOre));
+}
+
+/** Share of the original amount already paid off. */
+export function loanProgress(originalOre: number, balanceOre: number): number {
+  return shareOf(originalOre - balanceOre, originalOre);
+}
+
+export function totalLoanProgress(loans: Loan[]): number {
+  return loanProgress(sum(loans.map((loan) => loan.originalOre)), totalDebtOre(loans));
+}
+
+export function grossAnnualIncomeOre(incomes: Income[]): number {
+  return sum(incomes.map((income) => toAnnualOre(income.grossOre, income.frequency)));
+}
+
+export function monthlyPaymentsOre(payments: Payment[]): number {
+  return sum(payments.map((payment) => toMonthlyOre(payment.amountOre, payment.frequency)));
+}
+
+export function monthlyLoanPaymentsOre(payments: Payment[]): number {
+  return sum(
+    payments
+      .filter((payment) => payment.loanId !== undefined)
+      .map((payment) => toMonthlyOre(payment.amountOre, payment.frequency)),
+  );
+}
+
+/** Total debt ÷ gross annual income (skuldkvot). */
+export function debtToIncome(debtOre: number, grossAnnualOre: number): number | null {
+  return grossAnnualOre > 0 ? debtOre / grossAnnualOre : null;
+}
+
+/** Monthly loan payments ÷ gross monthly income. */
+export function paymentToIncome(monthlyLoanOre: number, grossMonthlyOre: number): number | null {
+  return grossMonthlyOre > 0 ? monthlyLoanOre / grossMonthlyOre : null;
+}
+
+/** Share of scheduled upkeep completed on time. */
+export function upkeepScore(onTime: number, due: number): number | null {
+  return due > 0 ? clampPercent((onTime / due) * 100) : null;
+}
+
+/** Adds months and clamps the day to the end of the target month (31 Jan + 1 month = 28/29 Feb). */
+export function addMonthsIso(iso: string, months: number): string {
+  const [year, month, day] = iso.split('-').map(Number);
+  const total = year * 12 + (month - 1) + months;
+  const targetYear = Math.floor(total / 12);
+  const targetMonth = total % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, lastDay);
+  return `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+export type RepeatingRecurrence = Exclude<TaskRecurrence, 'once'>;
+
+/** Months between two occurrences of a repeating task. Payment frequencies fit in here too. */
+export const RECURRENCE_MONTHS: Record<RepeatingRecurrence, number> = {
+  monthly: 1,
+  quarterly: 3,
+  halfYearly: 6,
+  yearly: 12,
+  every2y: 24,
+  every3y: 36,
+  every5y: 60,
+  every6y: 72,
+  every10y: 120,
+};
+
+/** The next due date after a completed occurrence, counted from the scheduled date. */
+export function nextDueAfter(dueIso: string, recurrence: RepeatingRecurrence): string {
+  return addMonthsIso(dueIso, RECURRENCE_MONTHS[recurrence]);
+}
+
+/**
+ * A recurring task can be ticked once its due date is within one interval from today, e.g. a monthly task
+ * due in 3 weeks but not one due in 5 weeks. So ticking pushes it at most about two intervals ahead,
+ * and ticking again and again can't push it years away. One-time tasks can always be ticked.
+ */
+export function canCompleteTask(task: { nextDue: string; recurrence: TaskRecurrence }, today: string): boolean {
+  if (task.recurrence === 'once') return true;
+  return task.nextDue <= nextDueAfter(today, task.recurrence);
+}
+
+/** The first day a recurring task can be ticked: one interval before it's due. */
+export function completableFrom(nextDue: string, recurrence: RepeatingRecurrence): string {
+  return addMonthsIso(nextDue, -RECURRENCE_MONTHS[recurrence]);
+}
+
+/**
+ * The due date after ticking a task. Done early or on time: one interval after the date it was due,
+ * so the schedule keeps its rhythm. Done late: one interval after today, so it isn't still overdue.
+ */
+export function nextDueOnCompletion(dueIso: string, recurrence: RepeatingRecurrence, today: string): string {
+  return nextDueAfter(dueIso > today ? dueIso : today, recurrence);
+}
+
+/** Savings and assets (such as the house) minus all loans. */
+export function netWorthOre(savings: Savings[], assets: Asset[], loans: Loan[]): number {
+  return (
+    sum(savings.map((item) => item.balanceOre)) + sum(assets.map((item) => item.valueOre)) - totalDebtOre(loans)
+  );
+}
+
+/**
+ * Upkeep score for the last 30 days. A completion is on time if it was done on or before its due date.
+ * Tasks that are overdue and still open count as not on time.
+ */
+export function upkeepScoreFrom(
+  logs: { dueDate: string; doneAt: string }[],
+  today: string,
+  overdueOpen: number,
+): number | null {
+  const windowStart = addDaysIso(today, -30);
+  const recent = logs.filter((log) => log.doneAt >= windowStart && log.doneAt <= today);
+  const onTime = recent.filter((log) => log.doneAt <= log.dueDate).length;
+  return upkeepScore(onTime, recent.length + overdueOpen);
+}
+
+// ---- Planning: free balance, affordability and the forecast ----
+
+export const HORIZON_MONTHS = 24;
+export const SAFETY_MARGIN_PERCENT = 10;
+/** Projects affordable within this many months are shown as "soon" (amber). */
+export const SOON_MONTHS = 3;
+/** A month is heavy when its scheduled costs are this many times the average month. */
+export const HEAVY_MONTH_FACTOR = 1.2;
+
+/** Index of the month in a running count: year × 12 + month (0-based). */
+export function monthIndex(iso: string): number {
+  const [year, month] = iso.split('-').map(Number);
+  return year * 12 + (month - 1);
+}
+
+/** Inverse of monthIndex, as YYYY-MM. */
+export function monthKey(index: number): string {
+  const year = Math.floor(index / 12);
+  return `${year}-${String((index % 12) + 1).padStart(2, '0')}`;
+}
+
+/** The most recent manual balance entry, or null if none has been entered yet. */
+export function latestBalanceOre(checks: BalanceCheck[]): number | null {
+  if (checks.length === 0) return null;
+  const latest = [...checks].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
+  return latest?.totalOre ?? null;
+}
+
+const isBankPot = (item: Savings): boolean => (item.kind ?? 'pot') === 'pot';
+const isGrowth = (item: Savings): boolean => item.kind === 'investment' || item.kind === 'pension';
+
+/** Total money minus what's in bank savings pots. Only this can fund projects. Stocks and pension aren't in the total. */
+export function freeBalanceOre(totalOre: number, savings: Savings[]): number {
+  return totalOre - sum(savings.filter(isBankPot).map((item) => item.balanceOre));
+}
+
+export interface NextMillion {
+  /** The million being aimed at, in öre, e.g. 3 000 000 kr when 2.4 M is saved. */
+  targetOre: number;
+  currentOre: number;
+  /** Months until stocks and pension reach the target. Null if it won't within 50 years. */
+  months: number | null;
+}
+
+/**
+ * When stocks, funds and pension together pass the next whole million kronor.
+ * Each pot grows by its own expected return, compounded monthly, plus its monthly amount.
+ * Null when there are no such pots.
+ */
+export function nextMillion(savings: Savings[]): NextMillion | null {
+  const pots = savings.filter(isGrowth);
+  if (pots.length === 0) return null;
+  const million = 100_000_000; // 1 000 000 kr in öre
+  const currentOre = sum(pots.map((pot) => pot.balanceOre));
+  const targetOre = (Math.floor(currentOre / million) + 1) * million;
+
+  const balances = pots.map((pot) => pot.balanceOre);
+  for (let month = 1; month <= 600; month++) {
+    pots.forEach((pot, i) => {
+      const monthlyRate = (pot.returnPercent ?? 0) / 100 / 12;
+      balances[i] = balances[i] * (1 + monthlyRate) + (pot.monthlyOre ?? 0);
+    });
+    if (sum(balances) >= targetOre) return { targetOre, currentOre, months: month };
+  }
+  return { targetOre, currentOre, months: null };
+}
+
+export function netMonthlyIncomeOre(incomes: Income[]): number {
+  return sum(incomes.map((income) => toMonthlyOre(income.netOre, income.frequency)));
+}
+
+/** What's put into savings from the pay each month. Pension is left out: it's usually paid by the employer. */
+export function potContributionsOre(savings: Savings[]): number {
+  return sum(savings.filter((item) => item.kind !== 'pension').map((item) => item.monthlyOre ?? 0));
+}
+
+export function safetyMarginOre(netMonthlyOre: number): number {
+  return (netMonthlyOre * SAFETY_MARGIN_PERCENT) / 100;
+}
+
+/** Monthly money left for projects: net income − all costs (yearly ones spread out) − pot contributions. */
+export function monthlyFreeCashFlowOre(
+  netMonthlyOre: number,
+  payments: Payment[],
+  potContributionsMonthlyOre: number,
+): number {
+  return netMonthlyOre - monthlyPaymentsOre(payments) - potContributionsMonthlyOre;
+}
+
+export type AffordabilityStatus = 'now' | 'soon' | 'later' | 'none';
+
+export interface Affordability {
+  status: AffordabilityStatus;
+  /** Whole months until affordable, rounded up. Null when there's no surplus to save from. */
+  months: number | null;
+}
+
+/**
+ * When can a project's remaining budget be paid? Uses the simple rule from the spec:
+ * (remaining + safety margin − free balance) ÷ monthly free cash flow, rounded up.
+ */
+export function affordability(
+  remainingOre: number,
+  freeBalanceOreNow: number,
+  marginOre: number,
+  cashFlowOre: number,
+): Affordability {
+  const needed = remainingOre + marginOre - freeBalanceOreNow;
+  if (needed <= 0) return { status: 'now', months: 0 };
+  if (cashFlowOre <= 0) return { status: 'none', months: null };
+  const months = Math.ceil(needed / cashFlowOre);
+  return { status: months <= SOON_MONTHS ? 'soon' : 'later', months };
+}
+
+/** Whether a quarterly or yearly payment falls due in the month with the given index. */
+function dueInMonth(payment: Payment, monthIdx: number, startIdx: number): boolean {
+  if (payment.frequency === 'monthly' || payment.nextDueDate === undefined) return false;
+  const step = payment.frequency === 'yearly' ? 12 : 3;
+  let first = monthIndex(payment.nextDueDate);
+  // An overdue due date is moved forward to its next occurrence within the forecast.
+  if (first < startIdx) first += Math.ceil((startIdx - first) / step) * step;
+  return monthIdx >= first && (monthIdx - first) % step === 0;
+}
+
+/** Monthly set-aside needed for yearly and quarterly costs, spread across the year. */
+export function yearlySpreadOre(payments: Payment[]): number {
+  return sum(
+    payments
+      .filter((payment) => payment.frequency !== 'monthly')
+      .map((payment) => toMonthlyOre(payment.amountOre, payment.frequency)),
+  );
+}
+
+export interface MonthForecast {
+  /** YYYY-MM */
+  month: string;
+  /** All costs due this month: monthly costs plus yearly and quarterly items that fall due. */
+  scheduledOre: number;
+  /** Names of the yearly and quarterly items due this month. */
+  dueNames: string[];
+  /** Free balance at the end of the month, with no set-aside. */
+  cashOre: number;
+  /** Scheduled costs are well above an average month. */
+  heavy: boolean;
+  /** Free balance goes below zero: pots or other money would be needed. */
+  gap: boolean;
+}
+
+/**
+ * Walks the free balance forward month by month. Each month adds net income, takes out pot contributions
+ * and that month's scheduled costs. Used for the forecast view, heavy months and cash gaps.
+ */
+export function forecastMonths(input: {
+  freeBalanceOre: number;
+  netMonthlyOre: number;
+  potContributionsMonthlyOre: number;
+  payments: Payment[];
+  todayIso: string;
+  months?: number;
+}): MonthForecast[] {
+  const months = input.months ?? HORIZON_MONTHS;
+  const baseMonthlyOre = sum(
+    input.payments.filter((payment) => payment.frequency === 'monthly').map((payment) => payment.amountOre),
+  );
+  const averageMonthOre = baseMonthlyOre + yearlySpreadOre(input.payments);
+  const startIdx = monthIndex(input.todayIso);
+
+  let cash = input.freeBalanceOre;
+  const result: MonthForecast[] = [];
+  for (let i = 0; i < months; i++) {
+    const idx = startIdx + i;
+    const due = input.payments.filter((payment) => dueInMonth(payment, idx, startIdx));
+    const scheduled = baseMonthlyOre + sum(due.map((payment) => payment.amountOre));
+    cash += input.netMonthlyOre - input.potContributionsMonthlyOre - scheduled;
+    result.push({
+      month: monthKey(idx),
+      scheduledOre: scheduled,
+      dueNames: due.map((payment) => payment.name),
+      cashOre: cash,
+      heavy: scheduled > averageMonthOre * HEAVY_MONTH_FACTOR,
+      gap: cash < 0,
+    });
+  }
+  return result;
+}
+
+// ---- Home screen picks ----
+
+/**
+ * The unfinished project that can be paid for soonest: affordable now first, then fewest months.
+ * Null when no project has money left to pay.
+ */
+export function nextAffordableProject(
+  projects: Project[],
+  freeOre: number,
+  marginOre: number,
+  cashFlowOre: number,
+): { project: Project; result: Affordability } | null {
+  let best: { project: Project; result: Affordability } | null = null;
+  const rank = (result: Affordability): number => result.months ?? Number.POSITIVE_INFINITY;
+  for (const project of projects) {
+    const remaining = project.budgetOre - project.spentOre;
+    if (project.status === 'done' || remaining <= 0) continue;
+    const result = affordability(remaining, freeOre, marginOre, cashFlowOre);
+    if (best === null || rank(result) < rank(best.result)) best = { project, result };
+  }
+  return best;
+}
+
+/** The task due first, overdue ones included. Null when there are no tasks. */
+export function nextTask(tasks: MaintenanceTask[]): MaintenanceTask | null {
+  return tasks.reduce<MaintenanceTask | null>((first, task) => (first === null || task.nextDue < first.nextDue ? task : first), null);
+}

@@ -1,0 +1,31 @@
+/* Design tokens — dark theme (default). Light theme comes later. */
+:root {
+  color-scheme: dark;
+
+  --bg: #0b0e13;
+  --surface: #151a22;
+  --surface-2: #1d2430;
+  --border: #252d3a;
+
+  --text: #e8edf3;
+  --text-muted: #8a94a6;
+
+  /* Status colours mean the same thing everywhere */
+  --ok: #4fd1b5;       /* on track, progress */
+  --money: #f0b957;    /* money, savings, due soon */
+  --alert: #ff7a6b;    /* overdue, over budget */
+
+  --radius-lg: 24px;
+  --radius-md: 16px;
+  --radius-pill: 999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --nav-h: 76px;
+}

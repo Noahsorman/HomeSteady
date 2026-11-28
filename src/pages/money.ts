@@ -1,0 +1,239 @@
+import { formatKr, formatMonthKey, formatNumber, formatRatio, ownerLabel } from '../format.js';
+import { planInputs } from './plan.js';
+import { t, type TKey } from '../i18n/index.js';
+import * as calc from '../domain/calc.js';
+import type { Frequency, PaymentCategory } from '../domain/types.js';
+import type { Snapshot } from '../storage/snapshot.js';
+import { data } from '../storage/snapshot.js';
+import { esc } from '../ui/escape.js';
+import { card, list, progressBar, row, section } from '../ui/components.js';
+import { addButton, openAttrs } from '../ui/sheet.js';
+
+const CATEGORY_KEYS: Record<PaymentCategory, TKey> = {
+  bill: 'category.bill',
+  subscription: 'category.subscription',
+  food: 'category.food',
+  other: 'category.other',
+};
+
+const FREQUENCY_KEYS: Record<Frequency, TKey> = {
+  monthly: 'freq.monthly',
+  quarterly: 'freq.quarterly',
+  yearly: 'freq.yearly',
+};
+
+function overview(d: Snapshot): string {
+  const netWorth = calc.netWorthOre(d.savings, d.assets, d.loans);
+  const savingsOre = d.savings.reduce((total, pot) => total + pot.balanceOre, 0);
+  const assetsOre = d.assets.reduce((total, asset) => total + asset.valueOre, 0);
+  const parts = t('money.netWorthParts', {
+    savings: formatKr(savingsOre),
+    assets: formatKr(assetsOre),
+    loans: formatKr(calc.totalDebtOre(d.loans)),
+  });
+  return card(`
+    <div class="stat-label">${esc(t('money.netWorth'))}</div>
+    <div class="stat-value">${esc(formatKr(netWorth))}</div>
+    <div class="muted small">${esc(parts)}</div>
+    <div class="stat-label">${esc(t('money.monthlyOutgoings'))}: ${esc(formatKr(calc.monthlyPaymentsOre(d.payments)))}${esc(t('money.perMonth'))}</div>`);
+}
+
+function debtProgress(d: Snapshot): string {
+  const debt = calc.totalDebtOre(d.loans);
+  const paid = calc.totalLoanProgress(d.loans);
+  return card(`
+    <h3 class="card-title">${esc(t('money.debtProgress'))}</h3>
+    ${progressBar(paid, 'money')}
+    <div class="split muted small">
+      <span>${esc(t('money.paidOff', { percent: formatNumber(paid) }))}</span>
+      <span>${esc(t('money.remaining'))}: ${esc(formatKr(debt))}</span>
+    </div>`);
+}
+
+function ratios(d: Snapshot): string {
+  const debt = calc.totalDebtOre(d.loans);
+  const annualIncome = calc.grossAnnualIncomeOre(d.income);
+  const dti = calc.debtToIncome(debt, annualIncome);
+  const pti = calc.paymentToIncome(calc.monthlyLoanPaymentsOre(d.payments), annualIncome / 12);
+
+  return card(`
+    <div class="grid-2">
+      <div>
+        <div class="stat-label">${esc(t('money.debtToIncome'))}</div>
+        <div class="stat-value">${dti === null ? '–' : esc(formatRatio(dti))}</div>
+      </div>
+      <div>
+        <div class="stat-label">${esc(t('money.paymentToIncome'))}</div>
+        <div class="stat-value">${pti === null ? '–' : esc(`${formatNumber(pti * 100, 1)} %`)}</div>
+        ${pti === null ? '' : progressBar(pti * 100, 'money')}
+      </div>
+    </div>
+    <p class="muted small">${esc(t('money.ratioHint'))}</p>`);
+}
+
+function assetList(d: Snapshot): string {
+  if (d.assets.length === 0) return card(`<p class="muted">${esc(t('money.noAssets'))}</p>`);
+  return list(
+    d.assets.map((asset) => row({ title: asset.name, aside: formatKr(asset.valueOre), attrs: openAttrs('assets', asset.id) })).join(''),
+  );
+}
+
+function loanList(d: Snapshot): string {
+  return list(
+    d.loans
+      .map((loan) => {
+        const monthly = d.payments
+          .filter((payment) => payment.loanId === loan.id)
+          .reduce((total, payment) => total + calc.toMonthlyOre(payment.amountOre, payment.frequency), 0);
+        const paid = calc.loanProgress(loan.originalOre, loan.balanceOre);
+        const payingLinks = d.payments
+          .filter((payment) => payment.loanId === loan.id)
+          .map(
+            (payment) =>
+              `<button class="btn small-btn" type="button" data-action="open-editor" data-entity="payments" data-id="${esc(payment.id)}">${esc(t('money.editPayment', { name: payment.name }))}</button>`,
+          )
+          .join('');
+        return `<li class="row row-stack"${openAttrs('loans', loan.id)}>
+          <div class="row-main">
+            <div class="row-title">${esc(loan.name)}</div>
+            <div class="row-sub">${esc(t('money.balance'))} ${esc(formatKr(loan.balanceOre))} · ${esc(t('money.rate'))} ${esc(formatNumber(loan.rate, 1))} %</div>
+            ${progressBar(paid, 'money')}
+            <div class="chips">${payingLinks}</div>
+          </div>
+          <div class="row-aside">${esc(`${formatKr(monthly)}${t('money.perMonth')}`)}</div>
+        </li>`;
+      })
+      .join(''),
+  );
+}
+
+// Bills, subscriptions and food. Loan payments are left out here; they're shown under their loan.
+function monthlyCostsList(d: Snapshot): string {
+  const costs = d.payments.filter((payment) => payment.loanId === undefined);
+  const rows = costs.map((payment) => {
+    const parts = [
+      t(CATEGORY_KEYS[payment.category ?? 'other']),
+      t(FREQUENCY_KEYS[payment.frequency]),
+      payment.dueDay !== undefined ? t('money.dueDay', { day: payment.dueDay }) : '',
+      payment.estimated ? t('money.estimate') : '',
+    ];
+    return row({
+      title: payment.name,
+      attrs: openAttrs('payments', payment.id),
+      sub: parts.filter((part) => part !== '').join(' · '),
+      aside: formatKr(payment.amountOre),
+    });
+  });
+
+  rows.push(
+    row({ title: t('money.total'), aside: formatKr(calc.monthlyPaymentsOre(costs)) + t('money.perMonth') }),
+  );
+  return list(rows.join(''));
+}
+
+function incomeList(d: Snapshot): string {
+  return list(
+    d.income
+      .map((item) =>
+        row({
+          title: `${ownerLabel(item.owner)} · ${item.name}`,
+          attrs: openAttrs('income', item.id),
+          sub: `${t('money.gross')} ${formatKr(item.grossOre)} · ${t('money.net')} ${formatKr(item.netOre)}`,
+          aside: t(FREQUENCY_KEYS[item.frequency]),
+        }),
+      )
+      .join(''),
+  );
+}
+
+// Savings pots: no deadlines. An optional "idea" shows when the pot can pay for it.
+function potsList(d: Snapshot): string {
+  return list(
+    d.savings
+      .map((pot) => {
+        const monthly = pot.monthlyOre ? ` · ${formatKr(pot.monthlyOre)}${t('money.perMonth')}` : '';
+        let idea = '';
+        if (pot.ideaName !== undefined && pot.ideaOre !== undefined) {
+          const reached = pot.balanceOre >= pot.ideaOre;
+          idea = `<div class="row-sub">${esc(t('money.idea', { name: pot.ideaName, amount: formatKr(pot.ideaOre) }))}</div>
+            ${progressBar(calc.shareOf(pot.balanceOre, pot.ideaOre), 'ok')}
+            ${reached ? `<div class="row-sub">${esc(t('money.ideaReached', { name: pot.ideaName }))}</div>` : ''}`;
+        }
+        return `<li class="row row-stack"${openAttrs('savings', pot.id)}>
+          <div class="row-main">
+            <div class="row-title">${esc(pot.name)}</div>
+            <div class="row-sub">${esc(t('money.balance'))} ${esc(formatKr(pot.balanceOre))}${esc(monthly)}</div>
+            ${idea}
+          </div>
+        </li>`;
+      })
+      .join(''),
+  );
+}
+
+// Free balance and free cash flow: what projects can be paid from.
+function planCard(d: Snapshot): string {
+  const plan = planInputs(d);
+  if (plan === null) {
+    return card(`<p class="muted">${esc(t('money.noBalance'))}</p>`);
+  }
+  return list(
+    [
+      row({ title: t('money.totalBalance'), aside: formatKr(plan.totalOre) }),
+      row({ title: t('money.inPots'), aside: formatKr(plan.totalOre - plan.freeOre) }),
+      row({ title: t('money.freeBalance'), aside: formatKr(plan.freeOre) }),
+      row({ title: t('money.safetyMargin'), aside: formatKr(plan.marginOre) }),
+      row({ title: t('money.freeCashFlow'), sub: t('money.freeCashFlowHint'), aside: `${formatKr(plan.cashFlowOre)}${t('money.perMonth')}` }),
+    ].join(''),
+  );
+}
+
+// Heavy months and cash gaps over the forecast horizon.
+function forecastList(d: Snapshot): string {
+  const plan = planInputs(d);
+  if (plan === null) return card(`<p class="muted">${esc(t('money.noBalance'))}</p>`);
+
+  const months = calc.forecastMonths({
+    freeBalanceOre: plan.freeOre,
+    netMonthlyOre: plan.netMonthlyOre,
+    potContributionsMonthlyOre: plan.potsMonthlyOre,
+    payments: d.payments,
+    todayIso: calc.todayIso(),
+  });
+  const notable = months.filter((month) => month.heavy || month.gap);
+
+  const rows = [
+    row({
+      title: t('money.setAside'),
+      sub: t('money.setAsideHint'),
+      aside: `${formatKr(calc.yearlySpreadOre(d.payments))}${t('money.perMonth')}`,
+    }),
+    ...notable.map((month) =>
+      row({
+        title: `${formatMonthKey(month.month)} · ${t(month.gap ? 'money.cashGap' : 'money.heavyMonth')}`,
+        sub: month.dueNames.join(', '),
+        aside: formatKr(month.scheduledOre),
+      }),
+    ),
+  ];
+  if (notable.length === 0) {
+    rows.push(row({ title: t('money.noHeavy') }));
+  }
+  return list(rows.join(''));
+}
+
+export function renderMoney(): string {
+  const d = data();
+  return [
+    overview(d),
+    debtProgress(d),
+    ratios(d),
+    section(t('money.plan'), planCard(d), addButton('balance', 'money.updateBalance')),
+    section(t('money.forecast'), forecastList(d)),
+    section(t('money.assets'), assetList(d), addButton('assets', 'money.addAsset')),
+    section(t('money.loans'), loanList(d), addButton('loans', 'money.addLoan')),
+    section(t('money.monthlyCosts'), monthlyCostsList(d), addButton('payments', 'money.addPayment')),
+    section(t('money.income'), incomeList(d), addButton('income', 'money.addIncome')),
+    section(t('money.savings'), potsList(d), addButton('savings', 'money.addPot')),
+  ].join('');
+}

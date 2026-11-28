@@ -1,0 +1,30 @@
+# Dependencies and build output (recreate with npm install / npm run build)
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# Exported backups hold your real household data: keep them out of the repo
+homesteady-backup-*.json
+
+# Editor and OS files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code local settings
+.claude/settings.local.json

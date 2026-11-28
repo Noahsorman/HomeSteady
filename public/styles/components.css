@@ -1,0 +1,795 @@
+/* Reusable components. Images are optional: every layout works without them. */
+
+/* The button around a checkbox. Padding gives a bigger tap target than the box itself. */
+.check-btn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  margin: -6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+}
+
+.check-btn:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}
+
+.btn {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+}
+
+.status-msg {
+  color: var(--ok);
+  font-size: 0.9rem;
+}
+
+.status-msg.error {
+  color: var(--alert);
+}
+
+/* Tappable rows open their record */
+[data-action='open-editor'] {
+  cursor: pointer;
+}
+
+[data-action='open-editor']:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}
+
+/* Small "+" for adding records, placed in section headers or at the top of a page. */
+.add-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.add-icon:hover {
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+  border-color: var(--ok);
+}
+
+.add-icon:active {
+  transform: scale(0.94);
+}
+
+.add-icon.small {
+  width: 28px;
+  height: 28px;
+}
+
+.add-icon.small svg {
+  width: 15px;
+  height: 15px;
+}
+
+.page-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
+
+/* A segmented toggle with the page's "+" beside it, on one row. */
+.page-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.page-toolbar > .segmented {
+  flex: 1;
+  margin: 0;
+}
+
+.page-toolbar > .add-icon {
+  width: 44px;
+  height: 44px;
+}
+
+/* A small heading with a "+" at its right, e.g. "Part goals" in a project card. */
+.sub-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.sub-head > .sub-title {
+  margin: 0;
+}
+
+/* Keep the count and the "+" together at the right of a buy list title. */
+.buy-list > .split {
+  align-items: center;
+}
+
+.small-btn {
+  padding: 6px 12px;
+  font-size: 0.85rem;
+}
+
+/* Projects: part goals, buy lists and items */
+
+.sub-title {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: 0.95rem;
+  color: var(--text-muted);
+}
+
+.goal {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.goal-head,
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.goal-title,
+.buy-list-title {
+  flex: 1;
+  margin: 0;
+  cursor: pointer;
+}
+
+.goal-title.is-bought {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.buy-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.items {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-name {
+  flex: 1;
+  cursor: pointer;
+}
+
+.item.is-bought .item-name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.item-link {
+  white-space: nowrap;
+  font-size: 0.85rem;
+  color: var(--ok);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.btn.primary {
+  background: var(--ok);
+  border-color: transparent;
+  color: #0b0e13;
+  font-weight: 600;
+}
+
+.btn.danger {
+  color: var(--alert);
+}
+
+/* Record sheet: bottom sheet on mobile, centred dialog on desktop */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 40;
+}
+
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 41;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: var(--space-4);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+}
+
+.sheet form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field > span {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.field input,
+.field select,
+.field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+}
+
+.field.check-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field.check-field input {
+  width: auto;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+}
+
+@media (min-width: 768px) {
+  .sheet {
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    top: 10vh;
+    width: min(520px, 92vw);
+    transform: translateX(-50%);
+    border-radius: 16px;
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.card {
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.card.flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.card.tile {
+  display: grid;
+  gap: var(--space-2);
+  align-content: space-between;
+  min-height: 140px;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+.eyebrow {
+  color: var(--text-muted);
+}
+
+.card-title {
+  font-size: 1.1rem;
+  font-weight: 650;
+}
+
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.stat-label {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sections */
+.section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.section-title {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.section-head a {
+  color: var(--ok);
+  font-size: 0.9rem;
+}
+
+/* Hero (home progress card) */
+.hero-title {
+  margin: var(--space-1) 0 var(--space-4);
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.hero-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+  color: var(--text-muted);
+}
+
+.status {
+  font-weight: 600;
+}
+
+.tone-ok {
+  color: var(--ok);
+}
+
+.tone-money {
+  color: var(--money);
+}
+
+.tone-alert {
+  color: var(--alert);
+}
+
+/* Tiles */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.tile-label {
+  color: var(--text-muted);
+}
+
+.tile-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile-caption {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* Progress bars */
+.progress {
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+  transition: width 0.4s ease;
+}
+
+.progress.tone-money span {
+  background: var(--money);
+}
+
+.progress.tone-alert span {
+  background: var(--alert);
+}
+
+/* Lists and rows */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.list .row:first-child {
+  border-top: 0;
+}
+
+.row-stack {
+  align-items: flex-start;
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.row-title {
+  font-weight: 600;
+}
+
+.row-sub {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.row-aside {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A checkbox drawn on a span, so it looks the same everywhere. The tick is the rotated ::after border. */
+.check {
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--text-muted);
+  border-radius: 6px;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.check-btn:hover .check {
+  border-color: var(--ok);
+}
+
+.check::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--bg);
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.15s;
+}
+
+.check.is-checked {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.check.is-checked::after {
+  transform: rotate(45deg) scale(1);
+}
+
+.chip {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+/* Segmented control (Projects / Lists, language) */
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+
+.seg {
+  appearance: none;
+  border: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.seg[aria-pressed="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Projects */
+.project {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cover {
+  display: grid;
+  place-items: center;
+  height: 120px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, #1f3b36, #2b2a40);
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 2.5rem;
+  font-weight: 700;
+}
+
+.checklist {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checklist li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.checklist li.is-bought {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.checklist .check {
+  width: 18px;
+  height: 18px;
+}
+
+.checklist .check::after {
+  left: 4px;
+  top: 0;
+  width: 5px;
+  height: 9px;
+}
+
+@media (min-width: 768px) {
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* Project cover: a photo, or a gradient with the first letter. "⋯" in the corner opens the project form. */
+.cover {
+  position: relative;
+  background-size: cover;
+  background-position: center;
+}
+
+.cover-menu {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 1.2rem;
+  line-height: 1;
+  backdrop-filter: blur(6px);
+}
+
+.cover-menu:hover {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+/* Descriptions show three lines until "Show more" is tapped. */
+.desc {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.desc.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ok);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.link-btn[hidden] {
+  display: none;
+}
+
+.field textarea {
+  min-height: 5.5em;
+  resize: vertical;
+}
+
+.image-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.image-preview {
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.desc-wrap {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+/* A tick that can't be used yet, e.g. a monthly task due in five weeks. */
+.check-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.35;
+}
+
+.check-btn:disabled:hover .check {
+  border-color: var(--text-muted);
+}
+
+/* Home tiles: a slim bar for goals, and captions cut to one line so tiles keep the same height. */
+.tile .progress {
+  height: 6px;
+}
+
+.tile-caption {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tile-value {
+  font-size: 1.35rem;
+  white-space: nowrap;
+}
+
+/* Suggested upkeep tasks, folded away at the bottom of the Upkeep page. */
+.suggestions > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  list-style: none;
+}
+
+.suggestions > summary::-webkit-details-marker {
+  display: none;
+}
+
+.suggestions > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border: solid var(--text-muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.suggestions[open] > summary::after {
+  transform: rotate(-135deg);
+}
+
+.suggestions > p {
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.suggest-plus {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px dashed var(--text-muted);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  line-height: 1;
+}
