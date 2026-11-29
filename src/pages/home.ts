@@ -6,7 +6,6 @@ import type { Snapshot } from '../storage/snapshot.js';
 import { data } from '../storage/snapshot.js';
 import { esc } from '../ui/escape.js';
 import { list, progressBar, row, taskCheck, type Tone } from '../ui/components.js';
-import { planInputs } from './plan.js';
 
 const CATEGORY_KEYS: Record<PaymentCategory, TKey> = {
   bill: 'category.bill',
@@ -39,14 +38,7 @@ function tile({ href, label, value, caption, tone, progress }: Tile): string {
 /** Scheduled costs this month and next month, side by side. Tapping it opens the list of costs. */
 function billsTile(d: Snapshot): string {
   if (d.payments.length === 0) return '';
-  const [thisMonth, nextMonth] = calc.forecastMonths({
-    freeBalanceOre: 0,
-    netMonthlyOre: 0,
-    potContributionsMonthlyOre: 0,
-    payments: d.payments,
-    todayIso: calc.todayIso(),
-    months: 2,
-  });
+  const [thisMonth, nextMonth] = calc.forecastMonths({ payments: d.payments, todayIso: calc.todayIso(), months: 2 });
   return `<button class="card tile tile-bills" type="button" data-action="open-bills">
     <span class="tile-label">${esc(t('home.bills'))}</span>
     <span class="bills-pair">
@@ -101,46 +93,40 @@ export function billsDialog(d: Snapshot, offset: 0 | 1): string {
     </div>`;
 }
 
-/** Free balance after the safety margin, with the monthly free cash flow. */
-function freeTile(d: Snapshot): Tile {
-  const plan = planInputs(d);
-  if (plan === null) {
-    return { href: '#/money', label: t('home.free'), value: '–', caption: t('home.freeNoBalance') };
-  }
-  const free = plan.freeOre - plan.marginOre;
-  const flow = `${plan.cashFlowOre >= 0 ? '+' : '−'}${formatKr(Math.abs(plan.cashFlowOre))}${t('money.perMonth')}`;
-  return {
-    href: '#/money',
-    label: t('home.free'),
-    value: formatKr(free),
-    caption: t('home.freeFlow', { flow }),
-    tone: free < 0 ? 'alert' : undefined,
-  };
-}
-
-/** One tile per savings pot with a goal, e.g. Thailand 62 %. */
-function goalTiles(d: Snapshot): Tile[] {
-  return d.savings
-    .filter((pot) => pot.ideaOre !== undefined && pot.ideaOre > 0)
-    .map((pot) => {
-      const goal = pot.ideaOre ?? 0;
+/**
+ * One tile per savings pot, with its balance. A pot with a goal (e.g. Thailand) shows how far it has come;
+ * one without shows what goes in each month.
+ */
+function savingsTiles(d: Snapshot): Tile[] {
+  return d.savings.map((pot) => {
+    const goal = pot.ideaOre ?? 0;
+    if (goal > 0) {
       const percent = calc.shareOf(pot.balanceOre, goal);
       const left = goal - pot.balanceOre;
       return {
         href: '#/money',
-        label: pot.ideaName ?? pot.name,
-        value: `${formatNumber(Math.floor(percent))} %`,
-        caption: left > 0 ? t('home.goalLeft', { amount: formatKr(left) }) : t('home.goalReached'),
+        label: pot.ideaName ? `${pot.name} · ${pot.ideaName}` : pot.name,
+        value: formatKr(pot.balanceOre),
+        caption:
+          left > 0
+            ? t('home.goalProgress', { percent: formatNumber(Math.floor(percent)), amount: formatKr(left) })
+            : t('home.goalReached'),
         tone: 'ok' as Tone,
         progress: percent,
       };
-    });
+    }
+    return {
+      href: '#/money',
+      label: pot.name,
+      value: formatKr(pot.balanceOre),
+      caption: pot.monthlyOre ? t('home.potMonthly', { amount: formatKr(pot.monthlyOre) }) : t('home.potNoMonthly'),
+      tone: pot.balanceOre < 0 ? ('alert' as Tone) : undefined,
+    };
+  });
 }
 
 function projectTile(d: Snapshot): Tile | null {
-  const plan = planInputs(d);
-  if (plan === null) return null;
-  const next = calc.nextAffordableProject(d.projects, plan.freeOre, plan.marginOre, plan.cashFlowOre);
+  const next = calc.nextAffordableProject(d.projects, d.savings);
   if (next === null) return null;
   const { status, months } = next.result;
   const value = status === 'now' ? t('home.projectNow') : months === null ? '–' : t('home.inMonths', { months });
@@ -211,8 +197,7 @@ export function renderHome(): string {
   const priorities = [...d.maintenance].sort((a, b) => a.nextDue.localeCompare(b.nextDue)).slice(0, 5);
 
   const tiles = [
-    freeTile(d),
-    ...goalTiles(d),
+    ...savingsTiles(d),
     projectTile(d),
     upkeepTile(d),
     millionTile(d),

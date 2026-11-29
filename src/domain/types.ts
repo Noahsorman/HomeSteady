@@ -20,9 +20,17 @@ export interface Loan {
   name: string;
   kind: 'mortgage' | 'car' | 'other';
   originalOre: number;
-  /** The balance on balanceDate. The current balance is rolled forward from it (see loanBalanceOre). */
+  /** What's owed now. The monthly update takes the amortization off on the 1st; edit it to correct it. */
   balanceOre: number;
-  /** The date the balance was true, YYYY-MM-DD. Left out means the balance is not rolled forward. */
+  /**
+   * The month the balance is up to date for, YYYY-MM. The monthly update applies each month after it.
+   * Left out on older records, which are brought up to date once without a change.
+   */
+  updatedThrough?: string;
+  /**
+   * Older records only: the date the balance was true. Converted once by the monthly update
+   * (see storage/monthly.ts) and then removed.
+   */
   balanceDate?: string;
   /** Monthly repayment of the loan itself, in öre. Left out means the balance stays as entered. */
   amortizationOre?: number;
@@ -76,33 +84,47 @@ export interface Income {
  */
 export type SavingsKind = 'pot' | 'investment' | 'pension';
 
-/** A savings pot. Never used for projects. No deadlines. */
+/** A savings pot. A bank pot can pay for projects (see Project.potId). No deadlines. */
 export interface Savings {
   id: string;
   name: string;
+  /** What's in the pot now. The monthly update adds monthlyOre on the 1st; edit it to correct it. */
   balanceOre: number;
+  /** The month the balance is up to date for, YYYY-MM. Left out on older records. See Loan.updatedThrough. */
+  updatedThrough?: string;
   /** Left out on older records, which are all 'pot'. */
   kind?: SavingsKind;
   /** Whose the money is. Left out on older records, which show as not set. */
   owner?: 'you' | 'partner';
   /** Expected yearly return in percent, for investment and pension. Left out means 0. */
   returnPercent?: number;
-  /** Amount put in each month. */
+  /** Amount put in each month. Added by the monthly update; for stocks and pension, only this (no return). */
   monthlyOre?: number;
   /** Optional "idea" the pot can pay for, e.g. Thailand. */
   ideaName?: string;
   ideaOre?: number;
 }
 
-/**
- * A manual entry of the total money in all accounts, on a given date. It includes savings pots, stocks and
- * pension, so free balance is what's left after taking those out.
- */
-export interface BalanceCheck {
+/** One change made by the monthly update, e.g. "Travel +1 500 kr". */
+export interface BalanceChange {
+  kind: 'savings' | 'loan';
+  /** The pot's or loan's id. */
+  refId: string;
+  /** The name at the time, so the log still reads well if it's renamed or deleted later. */
+  name: string;
+  /** Positive for savings put in, negative for a loan paid down. */
+  changeOre: number;
+  balanceAfterOre: number;
+}
+
+/** What the monthly update did for one month. Shown at the bottom of the settings page. */
+export interface BalanceUpdate {
   id: string;
-  /** YYYY-MM-DD */
-  date: string;
-  totalOre: number;
+  /** The month that was applied, YYYY-MM. */
+  month: string;
+  /** When it ran, YYYY-MM-DD. Later than the month's 1st if the app wasn't opened then. */
+  doneAt: string;
+  changes: BalanceChange[];
 }
 
 export interface MaintenanceTask {
@@ -115,7 +137,10 @@ export interface MaintenanceTask {
   recurrence: TaskRecurrence;
   assignee: Owner;
   equipmentId?: string;
-  /** Tapping the task opens this record instead of the task form, e.g. the balance check. */
+  /**
+   * Older records only: the built-in "Update total balance" task opened the balance form. The total balance
+   * is gone, so the monthly update removes tasks that have this.
+   */
   opens?: 'balance';
 }
 
@@ -149,6 +174,11 @@ export interface Project {
   status: ProjectStatus;
   budgetOre: number;
   spentOre: number;
+  /**
+   * The savings pot that pays for the project. Each project counts on the whole pot. Raising spentOre
+   * takes the difference out of the pot. Left out: the project shows "Choose a pot".
+   */
+  potId?: string;
   /** Order on the Projects page: 1 is first. Left out sorts last. Only affects order, not affordability. */
   priority?: number;
   /** Expected return on the project in percent per year, e.g. 8. Left out when there's none. */

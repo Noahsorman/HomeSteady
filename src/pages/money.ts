@@ -1,5 +1,4 @@
 import { formatKr, formatMonthKey, formatNumber, formatRatio, ownerLabel, payerLabel } from '../format.js';
-import { planInputs } from './plan.js';
 import { t, type TKey } from '../i18n/index.js';
 import * as calc from '../domain/calc.js';
 import type { Frequency, Loan, PaymentCategory } from '../domain/types.js';
@@ -7,7 +6,7 @@ import type { Snapshot } from '../storage/snapshot.js';
 import { data } from '../storage/snapshot.js';
 import { esc } from '../ui/escape.js';
 import { card, list, progressBar, row, section } from '../ui/components.js';
-import { addButton, openAttrs, openNewAttrs } from '../ui/sheet.js';
+import { addButton, openAttrs } from '../ui/sheet.js';
 
 const CATEGORY_KEYS: Record<PaymentCategory, TKey> = {
   bill: 'category.bill',
@@ -112,7 +111,7 @@ function loanList(d: Snapshot): string {
         const monthly = d.payments
           .filter((payment) => payment.loanId === loan.id)
           .reduce((total, payment) => total + calc.toMonthlyOre(payment.amountOre, payment.frequency), 0);
-        const current = calc.loanBalanceOre(loan);
+        const current = loan.balanceOre;
         const paid = calc.loanProgress(loan.originalOre, current);
         const amortLines = amortizationLines(loan, current, monthly);
         const payingLinks = d.payments
@@ -203,42 +202,10 @@ function potsList(d: Snapshot): string {
   );
 }
 
-// Free balance and free cash flow: what projects can be paid from.
-function planCard(d: Snapshot): string {
-  const plan = planInputs(d);
-  if (plan === null) {
-    return card(`<p class="muted">${esc(t('money.noBalance'))}</p>`);
-  }
-  return list(
-    [
-      row({ title: t('money.totalBalance'), aside: formatKr(plan.totalOre) }),
-      row({ title: t('money.inPots'), aside: formatKr(calc.bankPotsOre(d.savings)) }),
-      row({ title: t('money.locked'), sub: t('money.lockedHint'), aside: formatKr(calc.growthOre(d.savings)) }),
-      row({ title: t('money.freeBalance'), aside: formatKr(plan.freeOre) }),
-      row({
-        title: t('money.safetyMargin'),
-        sub: d.settings.safetyMarginOre === undefined ? t('money.marginNotSet') : undefined,
-        aside: formatKr(plan.marginOre),
-        attrs: openNewAttrs('margin'),
-      }),
-      row({ title: t('money.freeCashFlow'), sub: t('money.freeCashFlowHint'), aside: `${formatKr(plan.cashFlowOre)}${t('money.perMonth')}` }),
-    ].join(''),
-  );
-}
-
-// Heavy months and cash gaps over the forecast horizon.
+// Heavy months over the forecast horizon, and what to set aside for yearly costs.
 function forecastList(d: Snapshot): string {
-  const plan = planInputs(d);
-  if (plan === null) return card(`<p class="muted">${esc(t('money.noBalance'))}</p>`);
-
-  const months = calc.forecastMonths({
-    freeBalanceOre: plan.freeOre,
-    netMonthlyOre: plan.netMonthlyOre,
-    potContributionsMonthlyOre: plan.potsMonthlyOre,
-    payments: d.payments,
-    todayIso: calc.todayIso(),
-  });
-  const notable = months.filter((month) => month.heavy || month.gap);
+  const months = calc.forecastMonths({ payments: d.payments, todayIso: calc.todayIso() });
+  const notable = months.filter((month) => month.heavy);
 
   const rows = [
     row({
@@ -248,7 +215,7 @@ function forecastList(d: Snapshot): string {
     }),
     ...notable.map((month) =>
       row({
-        title: `${formatMonthKey(month.month)} · ${t(month.gap ? 'money.cashGap' : 'money.heavyMonth')}`,
+        title: `${formatMonthKey(month.month)} · ${t('money.heavyMonth')}`,
         sub: month.dueNames.join(', '),
         aside: formatKr(month.scheduledOre),
       }),
@@ -266,7 +233,6 @@ export function renderMoney(): string {
     overview(d),
     debtProgress(d),
     ratios(d),
-    section(t('money.plan'), planCard(d), addButton('balance', 'money.updateBalance')),
     section(t('money.forecast'), forecastList(d)),
     section(t('money.assets'), assetList(d), addButton('assets', 'money.addAsset')),
     section(t('money.loans'), loanList(d), addButton('loans', 'money.addLoan')),

@@ -1,6 +1,5 @@
 import type {
   Asset,
-  BalanceCheck,
   Frequency,
   Income,
   Loan,
@@ -58,19 +57,44 @@ export function shareOf(part: number, whole: number): number {
 }
 
 /**
- * The loan's balance today. With an amortization, one monthly repayment comes off for each month since
- * the balance date, so the balance doesn't need updating by hand every month. Never below zero.
+ * The monthly payment on a loan with an amortization: this month's interest on the current balance
+ * (yearly rate ÷ 12) plus the monthly amortization. Nothing more, nothing less.
  */
-export function loanBalanceOre(loan: Loan, today: string = todayIso()): number {
-  if (loan.amortizationOre === undefined || loan.amortizationOre <= 0 || loan.balanceDate === undefined) {
-    return loan.balanceOre;
-  }
-  const months = Math.max(0, monthIndex(today) - monthIndex(loan.balanceDate));
-  return Math.max(0, loan.balanceOre - loan.amortizationOre * months);
+export function loanMonthlyPaymentOre(loan: Loan): number {
+  return Math.round((loan.balanceOre * loan.rate) / 1200) + (loan.amortizationOre ?? 0);
 }
 
 export function totalDebtOre(loans: Loan[]): number {
-  return sum(loans.map((loan) => loanBalanceOre(loan)));
+  return sum(loans.map((loan) => loan.balanceOre));
+}
+
+// ---- Monthly update: savings in, amortization off, on the 1st of each month ----
+
+/** The month a date is in, YYYY-MM. */
+export function monthOf(iso: string): string {
+  return iso.slice(0, 7);
+}
+
+/**
+ * The months to apply to a balance that's up to date for updatedThrough (YYYY-MM), oldest first.
+ * Empty when it's already current. E.g. through 2026-10 on 2026-12-03 gives 2026-11 and 2026-12.
+ */
+export function monthsToApply(updatedThrough: string, today: string): string[] {
+  const from = monthIndex(updatedThrough) + 1;
+  const to = monthIndex(today);
+  const months: string[] = [];
+  for (let idx = from; idx <= to; idx++) months.push(monthKey(idx));
+  return months;
+}
+
+/** A savings pot after one month: the monthly amount goes in. Stocks and pension get no return here. */
+export function savingsAfterMonth(balanceOre: number, monthlyOre: number | undefined): number {
+  return balanceOre + (monthlyOre ?? 0);
+}
+
+/** A loan after one month: the amortization comes off. Never below zero. */
+export function loanAfterMonth(balanceOre: number, amortizationOre: number | undefined): number {
+  return Math.max(0, balanceOre - (amortizationOre ?? 0));
 }
 
 /** Share of the original amount already paid off. */
@@ -189,7 +213,7 @@ export function upkeepScoreFrom(
   return upkeepScore(onTime, recent.length + overdueOpen);
 }
 
-// ---- Planning: free balance, affordability and the forecast ----
+// ---- Planning: affordability and the forecast ----
 
 export const HORIZON_MONTHS = 24;
 /** Projects affordable within this many months are shown as "soon" (amber). */
@@ -209,33 +233,9 @@ export function monthKey(index: number): string {
   return `${year}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
-/** The most recent manual balance entry, or null if none has been entered yet. */
-export function latestBalanceOre(checks: BalanceCheck[]): number | null {
-  if (checks.length === 0) return null;
-  const latest = [...checks].sort((a, b) => a.date.localeCompare(b.date)).at(-1);
-  return latest?.totalOre ?? null;
-}
-
-const isBankPot = (item: Savings): boolean => (item.kind ?? 'pot') === 'pot';
+/** A bank pot: money in the bank, the kind that can pay for projects. */
+export const isBankPot = (item: Savings): boolean => (item.kind ?? 'pot') === 'pot';
 const isGrowth = (item: Savings): boolean => item.kind === 'investment' || item.kind === 'pension';
-
-/** What's in bank savings pots. */
-export function bankPotsOre(savings: Savings[]): number {
-  return sum(savings.filter(isBankPot).map((item) => item.balanceOre));
-}
-
-/** What's in stocks, funds and pension. Part of the total, but never free to spend on projects. */
-export function growthOre(savings: Savings[]): number {
-  return sum(savings.filter(isGrowth).map((item) => item.balanceOre));
-}
-
-/**
- * Total money minus bank pots, stocks and pension. Only this can fund projects.
- * The total includes all three, so they are taken out here.
- */
-export function freeBalanceOre(totalOre: number, savings: Savings[]): number {
-  return totalOre - bankPotsOre(savings) - growthOre(savings);
-}
 
 export interface NextMillion {
   /** The million being aimed at, in öre, e.g. 3 000 000 kr when 2.4 M is saved. */
@@ -268,47 +268,33 @@ export function nextMillion(savings: Savings[]): NextMillion | null {
   return { targetOre, currentOre, months: null };
 }
 
-export function netMonthlyIncomeOre(incomes: Income[]): number {
-  return sum(incomes.map((income) => toMonthlyOre(income.netOre, income.frequency)));
-}
-
-/** What's put into savings from the pay each month. Pension is left out: it's usually paid by the employer. */
-export function potContributionsOre(savings: Savings[]): number {
-  return sum(savings.filter((item) => item.kind !== 'pension').map((item) => item.monthlyOre ?? 0));
-}
-
-/** Monthly money left for projects: net income − all costs (yearly ones spread out) − pot contributions. */
-export function monthlyFreeCashFlowOre(
-  netMonthlyOre: number,
-  payments: Payment[],
-  potContributionsMonthlyOre: number,
-): number {
-  return netMonthlyOre - monthlyPaymentsOre(payments) - potContributionsMonthlyOre;
-}
-
 export type AffordabilityStatus = 'now' | 'soon' | 'later' | 'none';
 
 export interface Affordability {
   status: AffordabilityStatus;
-  /** Whole months until affordable, rounded up. Null when there's no surplus to save from. */
+  /** Whole months until affordable, rounded up. Null when nothing is put into the pot each month. */
   months: number | null;
 }
 
 /**
- * When can a project's remaining budget be paid? Uses the simple rule from the spec:
- * (remaining + safety margin − free balance) ÷ monthly free cash flow, rounded up.
+ * When can a project's remaining budget be paid from its pot? Each project counts on the whole pot:
+ * (remaining − pot balance) ÷ the pot's monthly savings, rounded up.
  */
-export function affordability(
-  remainingOre: number,
-  freeBalanceOreNow: number,
-  marginOre: number,
-  cashFlowOre: number,
-): Affordability {
-  const needed = remainingOre + marginOre - freeBalanceOreNow;
+export function affordability(remainingOre: number, potBalanceOre: number, potMonthlyOre: number): Affordability {
+  const needed = remainingOre - potBalanceOre;
   if (needed <= 0) return { status: 'now', months: 0 };
-  if (cashFlowOre <= 0) return { status: 'none', months: null };
-  const months = Math.ceil(needed / cashFlowOre);
+  if (potMonthlyOre <= 0) return { status: 'none', months: null };
+  const months = Math.ceil(needed / potMonthlyOre);
   return { status: months <= SOON_MONTHS ? 'soon' : 'later', months };
+}
+
+/** A project's affordability from its pot. Null when it's done, fully paid, or has no pot. */
+export function projectAffordability(project: Project, savings: Savings[]): Affordability | null {
+  const remaining = project.budgetOre - project.spentOre;
+  if (project.status === 'done' || remaining <= 0) return null;
+  const pot = savings.find((item) => item.id === project.potId);
+  if (pot === undefined) return null;
+  return affordability(remaining, pot.balanceOre, pot.monthlyOre ?? 0);
 }
 
 /** Whether a quarterly or yearly payment falls due in the month with the given index. */
@@ -386,22 +372,12 @@ export interface MonthForecast {
   scheduledOre: number;
   /** Names of the yearly and quarterly items due this month. */
   dueNames: string[];
-  /** Free balance at the end of the month, with no set-aside. */
-  cashOre: number;
   /** Scheduled costs are well above an average month. */
   heavy: boolean;
-  /** Free balance goes below zero: pots or other money would be needed. */
-  gap: boolean;
 }
 
-/**
- * Walks the free balance forward month by month. Each month adds net income, takes out pot contributions
- * and that month's scheduled costs. Used for the forecast view, heavy months and cash gaps.
- */
+/** The costs due in each coming month, starting with this one. Used for the costs card and heavy months. */
 export function forecastMonths(input: {
-  freeBalanceOre: number;
-  netMonthlyOre: number;
-  potContributionsMonthlyOre: number;
   payments: Payment[];
   todayIso: string;
   months?: number;
@@ -413,20 +389,16 @@ export function forecastMonths(input: {
   const averageMonthOre = baseMonthlyOre + yearlySpreadOre(input.payments);
   const startIdx = monthIndex(input.todayIso);
 
-  let cash = input.freeBalanceOre;
   const result: MonthForecast[] = [];
   for (let i = 0; i < months; i++) {
     const idx = startIdx + i;
     const due = input.payments.filter((payment) => dueInMonth(payment, idx, startIdx));
     const scheduled = baseMonthlyOre + sum(due.map((payment) => payment.amountOre));
-    cash += input.netMonthlyOre - input.potContributionsMonthlyOre - scheduled;
     result.push({
       month: monthKey(idx),
       scheduledOre: scheduled,
       dueNames: due.map((payment) => payment.name),
-      cashOre: cash,
       heavy: scheduled > averageMonthOre * HEAVY_MONTH_FACTOR,
-      gap: cash < 0,
     });
   }
   return result;
@@ -435,21 +407,18 @@ export function forecastMonths(input: {
 // ---- Home screen picks ----
 
 /**
- * The unfinished project that can be paid for soonest: affordable now first, then fewest months.
- * Null when no project has money left to pay.
+ * The unfinished project that can be paid for soonest from its pot: affordable now first, then fewest months.
+ * Null when no project with a pot has money left to pay.
  */
 export function nextAffordableProject(
   projects: Project[],
-  freeOre: number,
-  marginOre: number,
-  cashFlowOre: number,
+  savings: Savings[],
 ): { project: Project; result: Affordability } | null {
   let best: { project: Project; result: Affordability } | null = null;
   const rank = (result: Affordability): number => result.months ?? Number.POSITIVE_INFINITY;
   for (const project of projects) {
-    const remaining = project.budgetOre - project.spentOre;
-    if (project.status === 'done' || remaining <= 0) continue;
-    const result = affordability(remaining, freeOre, marginOre, cashFlowOre);
+    const result = projectAffordability(project, savings);
+    if (result === null) continue;
     if (best === null || rank(result) < rank(best.result)) best = { project, result };
   }
   return best;

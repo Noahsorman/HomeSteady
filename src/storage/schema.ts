@@ -1,6 +1,6 @@
 import type {
   Asset,
-  BalanceCheck,
+  BalanceUpdate,
   ProjectGoal,
   Equipment,
   HouseFact,
@@ -38,7 +38,7 @@ export interface RecordMap {
   lists: ShoppingList;
   listItems: ShoppingItem;
   houseFacts: HouseFact;
-  balanceChecks: BalanceCheck;
+  balanceUpdates: BalanceUpdate;
   projectGoals: ProjectGoal;
   assets: Asset;
 }
@@ -57,7 +57,7 @@ export const STORE_NAMES = [
   'lists',
   'listItems',
   'houseFacts',
-  'balanceChecks',
+  'balanceUpdates',
   'projectGoals',
   'assets',
 ] as const satisfies readonly StoreName[];

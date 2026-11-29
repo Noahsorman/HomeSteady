@@ -6,9 +6,9 @@ import { deviceId, stamp } from './repository.js';
 // Bump when sample data changes. Each version adds records that are missing; it doesn't wipe the data.
 const SEED_VERSION = 5;
 
-// Stores whose sample records are refreshed on upgrade. Safe only while the app has no editing for them.
-// There is no editing UI yet, so the sample pots and payments can be replaced without losing user data.
-const REFRESHED_STORES: StoreName[] = ['payments', 'savings'];
+// Stores whose sample records are replaced on upgrade. Empty: payments and pots can be edited now,
+// so replacing them would overwrite the user's own numbers.
+const REFRESHED_STORES: StoreName[] = [];
 
 /** Fills the database with sample data on first launch, and adds new sample records on upgrade. */
 export async function seedIfEmpty(): Promise<void> {

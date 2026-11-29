@@ -108,6 +108,7 @@ Sections, top to bottom:
 - Original amount, current balance, interest rate, start date, end date
 - Balance can be updated manually, or estimated from the schedule
 - Balance as of a date, and optional monthly amortization. With an amortization, the current balance is the entered balance minus one repayment per month since that date, so it doesn't need updating every month. Debt, loan progress and net worth use the current balance.
+- With a monthly amortization, the monthly payment is calculated: interest on the current balance (rate ÷ 12) plus the amortization. It replaces any amount typed in for that loan's payment.
 - Amortization: the monthly payment split into interest and repayment for the next month, with months left and interest left if the payment stays the same. A payment that doesn't cover the interest is flagged.
 - Optional extra amortization entries that shorten the projected payoff
 

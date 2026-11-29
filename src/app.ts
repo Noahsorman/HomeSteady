@@ -11,6 +11,7 @@ import { renderMore, setMoreStatus } from './pages/more.js';
 import { completeTask } from './storage/actions.js';
 import { exportBackup, importBackup } from './storage/backup.js';
 import { seedIfEmpty } from './storage/seed.js';
+import { runMonthlyUpdate } from './storage/monthly.js';
 import { data, reloadSnapshot } from './storage/snapshot.js';
 import { saveRecord } from './storage/repository.js';
 import { EDITORS, isEntityKey } from './editors/entities.js';
@@ -89,7 +90,17 @@ export async function mountApp(root: HTMLElement): Promise<void> {
 
   await seedIfEmpty();
   await reloadSnapshot();
+  await applyMonthlyUpdate();
   window.addEventListener('hashchange', render);
+  // A phone keeps the app open for days: catch the 1st of the month when it comes back into view.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void applyMonthlyUpdate();
+  });
+}
+
+/** Savings in and amortization off for any new month, then a fresh snapshot if anything changed. */
+async function applyMonthlyUpdate(): Promise<void> {
+  if (await runMonthlyUpdate()) await reloadSnapshot();
 }
 
 /** String fields from a data-preset attribute. Anything that isn't a plain string value is ignored. */
@@ -264,6 +275,8 @@ async function handleImport(input: HTMLInputElement, render: () => void): Promis
     const count = await importBackup(await file.text());
     setMoreStatus('more.imported', { count });
     await reloadSnapshot();
+    // An older backup may hold pots and loans from before this month: bring them up to date too.
+    await applyMonthlyUpdate();
   } catch {
     setMoreStatus('more.importError');
     render();

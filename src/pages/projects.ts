@@ -7,7 +7,6 @@ import { data, type Snapshot } from '../storage/snapshot.js';
 import { esc } from '../ui/escape.js';
 import { card, progressBar, type Tone } from '../ui/components.js';
 import { addButton, openAttrs } from '../ui/sheet.js';
-import { planInputs, type PlanInputs } from './plan.js';
 
 export type ProjectsSegment = 'projects' | 'lists';
 
@@ -23,7 +22,7 @@ function segmented(active: ProjectsSegment): string {
   return `<div class="segmented" role="group">${button('projects', t('projects.segment.projects'))}${button('lists', t('projects.segment.lists'))}</div>`;
 }
 
-// Colour shows when the project's remaining budget can be paid, from the free balance and free cash flow.
+// Colour shows when the project's remaining budget can be paid from its pot.
 const AFFORD_COLOR: Record<AffordabilityStatus, string> = {
   now: 'var(--ok)',
   soon: 'var(--money)',
@@ -117,16 +116,28 @@ function cover(project: Project): string {
   return `<div class="cover${image ? ' has-image' : ''}"${style}>${letter}${menu}</div>`;
 }
 
-function projectCard(project: Project, plan: PlanInputs | null, d: Snapshot): string {
+/**
+ * Which pot pays for the project, and when its remaining budget is covered. Each project counts on the
+ * whole pot. Without a pot: a chip that opens the project form to pick one.
+ */
+function potLine(project: Project, d: Snapshot): string {
+  const remaining = project.budgetOre - project.spentOre;
+  if (project.status === 'done' || remaining <= 0) return '';
+  const pot = d.savings.find((item) => item.id === project.potId);
+  if (pot === undefined) {
+    return `<div><button class="chip chip-btn" type="button"${openAttrs('projects', project.id)}>${esc(t('projects.choosePot'))}</button></div>`;
+  }
+  const result = calc.projectAffordability(project, d.savings);
+  const afford = result === null ? '' : `<span class="chip" style="color:${AFFORD_COLOR[result.status]}">${esc(affordText(result))}</span>`;
+  return `<div class="chip-row">
+    ${afford}
+    <span class="chip">${esc(t('projects.fromPot', { name: pot.name, amount: formatKr(pot.balanceOre) }))}</span>
+  </div>`;
+}
+
+function projectCard(project: Project, d: Snapshot): string {
   const percent = calc.shareOf(project.spentOre, project.budgetOre);
   const tone: Tone = project.spentOre > project.budgetOre ? 'alert' : project.status === 'done' ? 'ok' : 'money';
-  const remaining = project.budgetOre - project.spentOre;
-
-  let afford = '';
-  if (plan !== null && project.status !== 'done' && remaining > 0) {
-    const result = calc.affordability(remaining, plan.freeOre, plan.marginOre, plan.cashFlowOre);
-    afford = `<span class="chip" style="color:${AFFORD_COLOR[result.status]}">${esc(affordText(result))}</span>`;
-  }
 
   const goals = d.projectGoals.filter((goal) => goal.projectId === project.id);
   return `<div class="card">
@@ -140,7 +151,7 @@ function projectCard(project: Project, plan: PlanInputs | null, d: Snapshot): st
         </span>
       </div>
       ${description(project.description)}
-      ${afford ? `<div>${afford}</div>` : ''}
+      ${potLine(project, d)}
       ${progressBar(percent, tone)}
       <div class="split muted small">
         <span>${esc(t('projects.spent'))} ${esc(formatKr(project.spentOre))}</span>
@@ -168,10 +179,9 @@ function byPriority(projects: Project[]): Project[] {
 
 export function renderProjects(segment: ProjectsSegment): string {
   const d = data();
-  const plan = planInputs(d);
   const body =
     segment === 'projects'
-      ? byPriority(d.projects).map((project) => projectCard(project, plan, d)).join('')
+      ? byPriority(d.projects).map((project) => projectCard(project, d)).join('')
       : d.lists
           // Buy lists for a part goal live under their project, not here.
           .filter((list) => !list.archived && list.goalId === undefined)

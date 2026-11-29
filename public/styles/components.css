@@ -828,3 +828,12 @@
 .row-sub.alert {
   color: var(--alert);
 }
+
+/* "Choose a pot" on a project without one: a chip that opens the project form. */
+.chip-btn {
+  border: 1px dashed var(--money);
+  color: var(--money);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.75rem;
+}

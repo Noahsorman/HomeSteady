@@ -1,8 +1,7 @@
-import { todayIso } from '../domain/calc.js';
+import { isBankPot, monthOf, todayIso } from '../domain/calc.js';
 import { RECURRENCE_LABELS, TASK_RECURRENCES } from '../domain/recurrence.js';
 import type {
   Asset,
-  BalanceCheck,
   Equipment,
   Frequency,
   HouseFact,
@@ -22,7 +21,7 @@ import type {
   ShoppingList,
 } from '../domain/types.js';
 import type { TKey } from '../i18n/index.js';
-import { setMeta } from '../storage/db.js';
+import { defaultProjectPotId } from '../storage/monthly.js';
 import { deleteRecord, newId, saveRecord } from '../storage/repository.js';
 import { data, type Snapshot } from '../storage/snapshot.js';
 import { hasText, oreToText, parseDecimal, parseOre, type EntityEditor, type FieldDef, type Values } from '../ui/sheet.js';
@@ -72,28 +71,6 @@ const PERSON_OPTIONS = [
   { value: 'you', label: 'common.you' as TKey },
   { value: 'partner', label: 'common.partner' as TKey },
 ];
-
-const balance: EntityEditor = {
-  titleNew: 'editor.balanceTitle',
-  titleEdit: 'editor.balanceTitle',
-  fields: (): FieldDef[] => [
-    { key: 'date', label: 'f.date', kind: 'date' },
-    { key: 'total', label: 'f.total', kind: 'money' },
-  ],
-  initial: (d, id) => {
-    const check = d.balanceChecks.find((item) => item.id === id);
-    return check ? { date: check.date, total: oreToText(check.totalOre) } : { date: todayIso(), total: '' };
-  },
-  save: async (id, values) => {
-    const totalOre = parseOre(values.total);
-    if (totalOre === null) return 'editor.errAmount';
-    if (!ISO_DATE.test(values.date ?? '')) return 'editor.errDate';
-    const record: BalanceCheck = { id: id ?? newId(), date: values.date, totalOre };
-    await saveRecord('balanceChecks', record);
-    return null;
-  },
-  remove: (id) => deleteRecord('balanceChecks', id),
-};
 
 const savings: EntityEditor = {
   titleNew: 'editor.potNew',
@@ -148,6 +125,8 @@ const savings: EntityEditor = {
       id: id ?? newId(),
       name,
       balanceOre,
+      // What's typed in is the balance now: next month's savings are added on the 1st.
+      updatedThrough: monthOf(todayIso()),
       owner,
       ...(kind !== 'pot' ? { kind } : {}),
       ...(returnPercent !== undefined ? { returnPercent } : {}),
@@ -295,8 +274,7 @@ const loans: EntityEditor = {
     { key: 'name', label: 'f.name', kind: 'text' },
     { key: 'kind', label: 'f.kind', kind: 'select', options: LOAN_KIND_OPTIONS },
     { key: 'original', label: 'f.original', kind: 'money' },
-    { key: 'balance', label: 'f.balanceOn', kind: 'money' },
-    { key: 'balanceDate', label: 'f.balanceDate', kind: 'date' },
+    { key: 'balance', label: 'f.balanceNow', kind: 'money' },
     { key: 'amortization', label: 'f.amortization', kind: 'money' },
     { key: 'rate', label: 'f.rate', kind: 'number' },
   ],
@@ -307,7 +285,6 @@ const loans: EntityEditor = {
       kind: loan?.kind ?? 'mortgage',
       original: oreToText(loan?.originalOre),
       balance: oreToText(loan?.balanceOre),
-      balanceDate: loan?.balanceDate ?? todayIso(),
       amortization: oreToText(loan?.amortizationOre),
       rate: loan === undefined ? '' : String(loan.rate),
     };
@@ -318,7 +295,6 @@ const loans: EntityEditor = {
     const originalOre = parseOre(values.original);
     const balanceOre = parseOre(values.balance);
     if (originalOre === null || balanceOre === null) return 'editor.errAmount';
-    if (!ISO_DATE.test(values.balanceDate ?? '')) return 'editor.errDate';
     // Monthly amortization is optional. Left empty, the balance stays as entered.
     let amortizationOre: number | undefined;
     if (hasText(values.amortization)) {
@@ -334,7 +310,8 @@ const loans: EntityEditor = {
       kind: LOAN_KINDS.includes(values.kind as Loan['kind']) ? (values.kind as Loan['kind']) : 'other',
       originalOre,
       balanceOre,
-      balanceDate: values.balanceDate,
+      // What's typed in is the balance now: next month's amortization comes off on the 1st.
+      updatedThrough: monthOf(todayIso()),
       ...(amortizationOre !== undefined ? { amortizationOre } : {}),
       rate,
     };
@@ -361,11 +338,21 @@ const PROJECT_STATUS_OPTIONS = PROJECT_STATUSES.map((value) => ({ value, label: 
 const projects: EntityEditor = {
   titleNew: 'editor.projectNew',
   titleEdit: 'editor.projectEdit',
-  fields: (): FieldDef[] => [
+  fields: (d): FieldDef[] => [
     { key: 'name', label: 'f.name', kind: 'text' },
     { key: 'status', label: 'f.status', kind: 'select', options: PROJECT_STATUS_OPTIONS },
+    {
+      key: 'potId',
+      label: 'f.pot',
+      kind: 'select',
+      // Only bank pots: stocks and pension don't pay for projects.
+      options: [
+        { value: '', label: 'f.noPot' },
+        ...d.savings.filter(isBankPot).map((pot) => ({ value: pot.id, text: pot.name })),
+      ],
+    },
     { key: 'budget', label: 'f.budget', kind: 'money' },
-    { key: 'spent', label: 'f.spent', kind: 'money' },
+    { key: 'spent', label: 'f.spentFromPot', kind: 'money' },
     { key: 'priority', label: 'f.priority', kind: 'number' },
     { key: 'roi', label: 'f.roi', kind: 'number' },
     { key: 'description', label: 'f.description', kind: 'longtext' },
@@ -376,6 +363,8 @@ const projects: EntityEditor = {
     return {
       name: project?.name ?? '',
       status: project?.status ?? 'planned',
+      // A new project starts on the projects pot, if there is one.
+      potId: project ? (project.potId ?? '') : (defaultProjectPotId(d.savings) ?? ''),
       budget: oreToText(project?.budgetOre),
       spent: oreToText(project?.spentOre ?? 0),
       priority: project?.priority === undefined ? '' : String(project.priority),
@@ -409,6 +398,10 @@ const projects: EntityEditor = {
       roiPercent = parsed;
     }
 
+    const potId = values.potId ?? '';
+    const pot = data().savings.find((item) => item.id === potId);
+    if (potId !== '' && pot === undefined) return 'editor.errChoice';
+
     const description = (values.description ?? '').trim();
     const image = values.image ?? '';
     const record: Project = {
@@ -417,12 +410,20 @@ const projects: EntityEditor = {
       status,
       budgetOre,
       spentOre,
+      ...(pot !== undefined ? { potId: pot.id } : {}),
       ...(priority !== undefined ? { priority } : {}),
       ...(roiPercent !== undefined ? { roiPercent } : {}),
       ...(description ? { description } : {}),
       ...(image.startsWith('data:image/') ? { image } : {}),
     };
+    // Money spent comes out of the pot: raising "spent" by 10 000 takes 10 000 from it, lowering it puts
+    // the difference back. May go below zero, which shows the pot is overdrawn.
+    const before = data().projects.find((item) => item.id === id)?.spentOre ?? 0;
+    const change = spentOre - before;
     await saveRecord('projects', record);
+    if (pot !== undefined && change !== 0) {
+      await saveRecord('savings', { ...pot, balanceOre: pot.balanceOre - change });
+    }
     return null;
   },
   remove: (id) => deleteRecord('projects', id),
@@ -757,28 +758,11 @@ const assets: EntityEditor = {
   remove: (id) => deleteRecord('assets', id),
 };
 
-// One amount, not a record: kept in the settings (see snapshot.ts). Opened without an id, so no delete button.
-const safetyMargin: EntityEditor = {
-  titleNew: 'editor.marginTitle',
-  titleEdit: 'editor.marginTitle',
-  fields: (): FieldDef[] => [{ key: 'margin', label: 'f.margin', kind: 'money' }],
-  initial: (d) => ({ margin: oreToText(d.settings.safetyMarginOre) }),
-  save: async (_id, values) => {
-    const marginOre = parseOre(values.margin);
-    if (marginOre === null) return 'editor.errAmount';
-    await setMeta('safetyMarginOre', String(marginOre));
-    return null;
-  },
-  remove: async () => {},
-};
-
 export const EDITORS = {
-  margin: safetyMargin,
   assets,
   maintenance,
   equipment,
   houseFacts,
-  balance,
   savings,
   payments,
   income,

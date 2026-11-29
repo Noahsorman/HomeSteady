@@ -18,7 +18,6 @@ export function seedData(): SeedData {
       { id: 'm3', title: 'Test the residual current device', category: 'Electrical', nextDue: inDays(27), recurrence: 'quarterly', assignee: 'you' },
       { id: 'm4', title: 'Clean gutters', category: 'Exterior', nextDue: inDays(-17), recurrence: 'yearly', assignee: 'partner' },
       { id: 'm5', title: 'Service heat pump', category: 'Heating', nextDue: inDays(80), recurrence: 'yearly', assignee: 'you', equipmentId: 'e1' },
-      { id: 'm6', title: 'Update total balance', category: 'Money', nextDue: inDays(3), recurrence: 'monthly', assignee: 'you', opens: 'balance' },
       { id: 'm7', title: 'Clean the garage', category: 'Home', nextDue: inDays(150), recurrence: 'yearly', assignee: 'shared' },
     ],
 
@@ -66,21 +65,19 @@ export function seedData(): SeedData {
       { id: 'i2', name: 'Salary', owner: 'partner', grossOre: kr(38_000), netOre: kr(26_000), frequency: 'monthly' },
     ],
 
-    // Pots are part of the total balance. They never fund projects.
+    // Pots hold the money. "Project savings" pays for the projects; the monthly update adds monthlyOre on the 1st.
     savings: [
+      { id: 's5', name: 'Project savings', balanceOre: kr(30_000), monthlyOre: kr(4_000) },
       { id: 's1', name: 'Emergency fund', balanceOre: kr(85_000) },
       { id: 's2', name: 'Travel', balanceOre: kr(22_000), monthlyOre: kr(1_500), ideaName: 'Thailand', ideaOre: kr(35_000) },
       { id: 's3', name: 'Pension', balanceOre: kr(60_000), monthlyOre: kr(1_000) },
       { id: 's4', name: 'Hobby', balanceOre: kr(8_000), monthlyOre: kr(500) },
     ],
 
-    // Total money in all accounts, pots included: 205 000 kr, of which 30 000 kr is free
-    balanceChecks: [{ id: 'b1', date: today, totalOre: kr(205_000) }],
-
     projects: [
-      { id: 'pr1', name: 'Kitchen refresh', status: 'inProgress', budgetOre: kr(150_000), spentOre: kr(62_000) },
-      { id: 'pr2', name: 'Garden fence', status: 'planned', budgetOre: kr(45_000), spentOre: 0 },
-      { id: 'pr3', name: 'Bathroom', status: 'done', budgetOre: kr(90_000), spentOre: kr(88_500) },
+      { id: 'pr1', name: 'Kitchen refresh', status: 'inProgress', budgetOre: kr(150_000), spentOre: kr(62_000), potId: 's5' },
+      { id: 'pr2', name: 'Garden fence', status: 'planned', budgetOre: kr(45_000), spentOre: 0, potId: 's5' },
+      { id: 'pr3', name: 'Bathroom', status: 'done', budgetOre: kr(90_000), spentOre: kr(88_500), potId: 's5' },
     ],
 
     lists: [

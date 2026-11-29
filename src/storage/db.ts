@@ -1,8 +1,8 @@
 import { STORE_NAMES } from './schema.js';
 
 const DB_NAME = 'homesteady';
-// v2 adds balanceChecks, v3 adds projectGoals, v4 adds assets. onupgradeneeded creates missing stores, so existing data is kept.
-const DB_VERSION = 4;
+// v2 adds balanceChecks (no longer used), v3 projectGoals, v4 assets, v5 balanceUpdates. onupgradeneeded creates missing stores, so existing data is kept.
+const DB_VERSION = 5;
 const META_STORE = 'meta';
 
 let dbPromise: Promise<IDBDatabase> | undefined;

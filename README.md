@@ -24,5 +24,7 @@ API sync through Home Assistant is step 2 of Phase 6. There is no cloud backend.
 - On first launch the database is filled with sample data from `src/data/dummy.ts`. Dates are relative to that day.
 - Storage code lives in `src/storage/`. Screens read from an in-memory snapshot, which reloads after every write.
 - Amounts are stored as integers in öre.
+- Savings and loan balances are stored as they are now. On the 1st of each month (`src/storage/monthly.ts`, run at startup and when the app comes back into view) each pot gets its monthly saving and each loan its amortization taken off; `updatedThrough` on each record says which month it's current for. Each applied month is logged and shown at the bottom of the More page.
+- Projects are paid from a savings pot (`potId`). Raising a project's "spent" takes the difference from the pot.
 - The service worker is only registered outside localhost.
 - App icons live in `public/icons/`. The PNGs are rendered from `logo.svg`; regenerate them if the logo changes.

@@ -7,12 +7,10 @@ import { RECURRENCE_LABELS } from '../domain/recurrence.js';
 import type { MaintenanceTask } from '../domain/types.js';
 import { data } from '../storage/snapshot.js';
 import { list, row, section, taskCheck } from '../ui/components.js';
-import { addButton, openAttrs, openNewAttrs } from '../ui/sheet.js';
-
+import { addButton, openAttrs } from '../ui/sheet.js';
 
 function taskRow(task: MaintenanceTask): string {
-  // The balance task opens the balance form itself, not the task form.
-  const attrs = task.opens === 'balance' ? openNewAttrs('balance') : openAttrs('maintenance', task.id);
+  const attrs = openAttrs('maintenance', task.id);
   return row({
     leading: taskCheck(task),
     title: task.title,
