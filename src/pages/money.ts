@@ -1,4 +1,4 @@
-import { formatKr, formatMonthKey, formatNumber, formatRatio, ownerLabel } from '../format.js';
+import { formatKr, formatMonthKey, formatNumber, formatRatio, ownerLabel, payerLabel } from '../format.js';
 import { planInputs } from './plan.js';
 import { t, type TKey } from '../i18n/index.js';
 import * as calc from '../domain/calc.js';
@@ -78,6 +78,18 @@ function assetList(d: Snapshot): string {
   );
 }
 
+/** Interest and repayment of the next payment, and how long the loan runs at this payment. */
+function amortizationText(amort: calc.Amortization): string {
+  if (amort.monthsLeft === null) {
+    return `<div class="row-sub alert">${esc(t('money.amortNever'))}</div>`;
+  }
+  if (amort.monthsLeft === 0) return '';
+  const years = Math.floor(amort.monthsLeft / 12);
+  const months = amort.monthsLeft % 12;
+  return `<div class="row-sub">${esc(t('money.amortSplit', { interest: formatKr(amort.interestOre), repaid: formatKr(amort.repaidOre) }))}</div>
+    <div class="row-sub">${esc(t('money.amortLeft', { years, months, interest: formatKr(amort.interestLeftOre ?? 0) }))}</div>`;
+}
+
 function loanList(d: Snapshot): string {
   return list(
     d.loans
@@ -86,6 +98,7 @@ function loanList(d: Snapshot): string {
           .filter((payment) => payment.loanId === loan.id)
           .reduce((total, payment) => total + calc.toMonthlyOre(payment.amountOre, payment.frequency), 0);
         const paid = calc.loanProgress(loan.originalOre, loan.balanceOre);
+        const amortLines = monthly > 0 ? amortizationText(calc.amortization(loan.balanceOre, loan.rate, monthly)) : '';
         const payingLinks = d.payments
           .filter((payment) => payment.loanId === loan.id)
           .map(
@@ -97,6 +110,7 @@ function loanList(d: Snapshot): string {
           <div class="row-main">
             <div class="row-title">${esc(loan.name)}</div>
             <div class="row-sub">${esc(t('money.balance'))} ${esc(formatKr(loan.balanceOre))} · ${esc(t('money.rate'))} ${esc(formatNumber(loan.rate, 1))} %</div>
+            ${amortLines}
             ${progressBar(paid, 'money')}
             <div class="chips">${payingLinks}</div>
           </div>
@@ -114,6 +128,7 @@ function monthlyCostsList(d: Snapshot): string {
     const parts = [
       t(CATEGORY_KEYS[payment.category ?? 'other']),
       t(FREQUENCY_KEYS[payment.frequency]),
+      payerLabel(payment),
       payment.dueDay !== undefined ? t('money.dueDay', { day: payment.dueDay }) : '',
       payment.estimated ? t('money.estimate') : '',
     ];
@@ -151,7 +166,8 @@ function potsList(d: Snapshot): string {
   return list(
     d.savings
       .map((pot) => {
-        const monthly = pot.monthlyOre ? ` · ${formatKr(pot.monthlyOre)}${t('money.perMonth')}` : '';
+        const owner = pot.owner === undefined ? '' : ` · ${ownerLabel(pot.owner)}`;
+        const monthly = (pot.monthlyOre ? ` · ${formatKr(pot.monthlyOre)}${t('money.perMonth')}` : '') + owner;
         let idea = '';
         if (pot.ideaName !== undefined && pot.ideaOre !== undefined) {
           const reached = pot.balanceOre >= pot.ideaOre;
@@ -180,7 +196,8 @@ function planCard(d: Snapshot): string {
   return list(
     [
       row({ title: t('money.totalBalance'), aside: formatKr(plan.totalOre) }),
-      row({ title: t('money.inPots'), aside: formatKr(plan.totalOre - plan.freeOre) }),
+      row({ title: t('money.inPots'), aside: formatKr(calc.bankPotsOre(d.savings)) }),
+      row({ title: t('money.locked'), sub: t('money.lockedHint'), aside: formatKr(calc.growthOre(d.savings)) }),
       row({ title: t('money.freeBalance'), aside: formatKr(plan.freeOre) }),
       row({ title: t('money.safetyMargin'), aside: formatKr(plan.marginOre) }),
       row({ title: t('money.freeCashFlow'), sub: t('money.freeCashFlowHint'), aside: `${formatKr(plan.cashFlowOre)}${t('money.perMonth')}` }),

@@ -1,11 +1,19 @@
-import { dueText, formatKr, formatMonthKey, formatNumber } from '../format.js';
-import { t } from '../i18n/index.js';
+import { dueText, formatKr, formatMonthKey, formatNumber, payerLabel } from '../format.js';
+import { t, type TKey } from '../i18n/index.js';
 import * as calc from '../domain/calc.js';
+import type { PaymentCategory } from '../domain/types.js';
 import type { Snapshot } from '../storage/snapshot.js';
 import { data } from '../storage/snapshot.js';
 import { esc } from '../ui/escape.js';
 import { list, progressBar, row, taskCheck, type Tone } from '../ui/components.js';
 import { planInputs } from './plan.js';
+
+const CATEGORY_KEYS: Record<PaymentCategory, TKey> = {
+  bill: 'category.bill',
+  subscription: 'category.subscription',
+  food: 'category.food',
+  other: 'category.other',
+};
 
 interface Tile {
   href: string;
@@ -28,9 +36,9 @@ function tile({ href, label, value, caption, tone, progress }: Tile): string {
   </a>`;
 }
 
-/** Scheduled costs this month, and next month as the caption. */
-function billsTile(d: Snapshot): Tile | null {
-  if (d.payments.length === 0) return null;
+/** Scheduled costs this month and next month, side by side. Tapping it opens the list of costs. */
+function billsTile(d: Snapshot): string {
+  if (d.payments.length === 0) return '';
   const [thisMonth, nextMonth] = calc.forecastMonths({
     freeBalanceOre: 0,
     netMonthlyOre: 0,
@@ -39,13 +47,58 @@ function billsTile(d: Snapshot): Tile | null {
     todayIso: calc.todayIso(),
     months: 2,
   });
-  return {
-    href: '#/money',
-    label: t('home.bills'),
-    value: formatKr(thisMonth.scheduledOre),
-    caption: t('home.billsNext', { month: formatMonthKey(nextMonth.month), amount: formatKr(nextMonth.scheduledOre) }),
-    tone: thisMonth.heavy ? 'money' : undefined,
-  };
+  return `<button class="card tile tile-wide tile-bills" type="button" data-action="open-bills">
+    <span class="tile-label">${esc(t('home.bills'))}</span>
+    <span class="bills-pair">
+      <span class="bills-cell">
+        <span class="tile-caption">${esc(t('home.thisMonth'))}</span>
+        <span class="tile-value${thisMonth.heavy ? ' tone-money' : ''}">${esc(formatKr(thisMonth.scheduledOre))}</span>
+      </span>
+      <span class="bills-cell">
+        <span class="tile-caption">${esc(formatMonthKey(nextMonth.month))}</span>
+        <span class="tile-value">${esc(formatKr(nextMonth.scheduledOre))}</span>
+      </span>
+    </span>
+  </button>`;
+}
+
+/** The costs due in this month (offset 0) or next month (offset 1), with the part that's yours. */
+export function billsDialog(d: Snapshot, offset: 0 | 1): string {
+  const todayIdx = calc.monthIndex(calc.todayIso());
+  const monthIdx = todayIdx + offset;
+  const due = calc.paymentsDueInMonth(d.payments, monthIdx, todayIdx);
+  const total = due.reduce((sum, payment) => sum + payment.amountOre, 0);
+  const yours = due.reduce((sum, payment) => sum + calc.yourPartOre(payment), 0);
+  const month = formatMonthKey(calc.monthKey(monthIdx));
+
+  const toggle = ([0, 1] as const)
+    .map(
+      (value) =>
+        `<button class="seg" type="button" data-action="bills-month" data-value="${value}" aria-pressed="${value === offset}">${esc(t(value === 0 ? 'home.thisMonth' : 'home.nextMonth'))}</button>`,
+    )
+    .join('');
+  const rows = due
+    .map((payment) =>
+      row({
+        title: payment.name,
+        sub: [t(CATEGORY_KEYS[payment.category ?? 'other']), payerLabel(payment)].join(' · '),
+        aside: formatKr(payment.amountOre),
+      }),
+    )
+    .join('');
+  const footer = row({ title: t('home.billsTotal'), sub: t('home.billsYours', { amount: formatKr(yours) }), aside: formatKr(total) });
+  const title = t('home.billsTitle', { month });
+
+  return `
+    <div class="sheet-backdrop" data-action="close-dialog"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="split">
+        <h2 class="card-title">${esc(title)}</h2>
+        <button class="icon-btn" type="button" data-action="close-dialog" aria-label="${esc(t('editor.close'))}">×</button>
+      </div>
+      <div class="segmented" role="group">${toggle}</div>
+      ${due.length === 0 ? `<p class="muted">${esc(t('home.billsEmpty'))}</p>` : list(rows + footer)}
+    </div>`;
 }
 
 /** Free balance after the safety margin, with the monthly free cash flow. */
@@ -158,7 +211,6 @@ export function renderHome(): string {
   const priorities = [...d.maintenance].sort((a, b) => a.nextDue.localeCompare(b.nextDue)).slice(0, 5);
 
   const tiles = [
-    billsTile(d),
     freeTile(d),
     ...goalTiles(d),
     projectTile(d),
@@ -177,7 +229,7 @@ export function renderHome(): string {
       ${progressBar(score ?? 100, tone)}
     </section>
 
-    <section class="tiles">${tiles.map(tile).join('')}</section>
+    <section class="tiles">${billsTile(d)}${tiles.map(tile).join('')}</section>
 
     <section class="section">
       <div class="section-head">

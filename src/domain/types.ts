@@ -50,6 +50,10 @@ export interface Payment {
   loanId?: string;
   category?: PaymentCategory;
   estimated?: boolean;
+  /** Who pays. Left out on older records, which count as shared 50/50. */
+  owner?: Owner;
+  /** For shared costs: the part you pay, 0–100 %. Left out means 50 %. */
+  yourSharePercent?: number;
 }
 
 export interface Income {
@@ -62,8 +66,8 @@ export interface Income {
 }
 
 /**
- * 'pot': money in the bank set aside, part of the total balance. 'investment' (stocks, funds) and 'pension'
- * are held elsewhere, so they're not in the bank balance, and they count towards the next million.
+ * 'pot': money in the bank set aside. 'investment' (stocks, funds) and 'pension' are growth money: they count
+ * towards the next million, and they are never free to spend on projects.
  */
 export type SavingsKind = 'pot' | 'investment' | 'pension';
 
@@ -74,6 +78,8 @@ export interface Savings {
   balanceOre: number;
   /** Left out on older records, which are all 'pot'. */
   kind?: SavingsKind;
+  /** Whose the money is. Left out on older records, which show as not set. */
+  owner?: 'you' | 'partner';
   /** Expected yearly return in percent, for investment and pension. Left out means 0. */
   returnPercent?: number;
   /** Amount put in each month. */
@@ -83,7 +89,10 @@ export interface Savings {
   ideaOre?: number;
 }
 
-/** A manual entry of the total money in all accounts (pots included), on a given date. */
+/**
+ * A manual entry of the total money in all accounts, on a given date. It includes savings pots, stocks and
+ * pension, so free balance is what's left after taking those out.
+ */
 export interface BalanceCheck {
   id: string;
   /** YYYY-MM-DD */
@@ -135,6 +144,10 @@ export interface Project {
   status: ProjectStatus;
   budgetOre: number;
   spentOre: number;
+  /** Order on the Projects page: 1 is first. Left out sorts last. Only affects order, not affordability. */
+  priority?: number;
+  /** Expected return on the project in percent per year, e.g. 8. Left out when there's none. */
+  roiPercent?: number;
   description?: string;
   /** Cover photo as a data: URL, resized when picked. Left out to show the letter cover. */
   image?: string;

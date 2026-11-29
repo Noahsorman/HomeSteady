@@ -1,4 +1,4 @@
-import { formatKr } from '../format.js';
+import { formatKr, formatNumber } from '../format.js';
 import { t, type TKey } from '../i18n/index.js';
 import * as calc from '../domain/calc.js';
 import type { Affordability, AffordabilityStatus } from '../domain/calc.js';
@@ -134,7 +134,10 @@ function projectCard(project: Project, plan: PlanInputs | null, d: Snapshot): st
       ${cover(project)}
       <div class="split">
         <h3 class="card-title"${openAttrs('projects', project.id)}>${esc(project.name)}</h3>
-        <span class="chip">${esc(t(STATUS_KEYS[project.status]))}</span>
+        <span class="chip-row">
+          ${project.roiPercent === undefined ? '' : `<span class="chip">${esc(t('projects.roi', { percent: formatNumber(project.roiPercent, 1) }))}</span>`}
+          <span class="chip">${esc(t(STATUS_KEYS[project.status]))}</span>
+        </span>
       </div>
       ${description(project.description)}
       ${afford ? `<div>${afford}</div>` : ''}
@@ -157,12 +160,18 @@ function standaloneList(list: ShoppingList, items: ShoppingItem[]): string {
   return card(`<div class="project">${buyList(list, items)}</div>`);
 }
 
+/** Projects by priority, 1 first. Projects without a priority come last. Ties keep name order. */
+function byPriority(projects: Project[]): Project[] {
+  const rank = (project: Project): number => project.priority ?? Number.MAX_SAFE_INTEGER;
+  return [...projects].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+}
+
 export function renderProjects(segment: ProjectsSegment): string {
   const d = data();
   const plan = planInputs(d);
   const body =
     segment === 'projects'
-      ? d.projects.map((project) => projectCard(project, plan, d)).join('')
+      ? byPriority(d.projects).map((project) => projectCard(project, plan, d)).join('')
       : d.lists
           // Buy lists for a part goal live under their project, not here.
           .filter((list) => !list.archived && list.goalId === undefined)

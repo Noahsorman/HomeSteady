@@ -793,3 +793,42 @@
   font-size: 0.95rem;
   line-height: 1;
 }
+
+/* Home: costs tile, wide across both columns, with this month and next month side by side. */
+.tile-wide {
+  grid-column: 1 / -1;
+}
+
+.tile-bills {
+  width: 100%;
+  min-height: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.bills-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.bills-cell {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Project header: ROI and status chips. */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* A line under a row that needs attention, such as a loan payment that never repays it. */
+.row-sub.alert {
+  color: var(--alert);
+}

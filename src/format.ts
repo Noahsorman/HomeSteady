@@ -1,4 +1,4 @@
-import type { Owner } from './domain/types.js';
+import type { Owner, Payment } from './domain/types.js';
 import { getLang, t, type TKey } from './i18n/index.js';
 
 const locale = (): string => (getLang() === 'sv' ? 'sv-SE' : 'en-GB');
@@ -50,4 +50,12 @@ const OWNER_KEYS: Record<Owner, TKey> = {
 
 export function ownerLabel(owner: Owner): string {
   return t(OWNER_KEYS[owner]);
+}
+
+/** Who pays a cost: "You", "Partner", or "Shared · you 60 %". Older costs with no owner count as shared 50/50. */
+export function payerLabel(payment: Payment): string {
+  const owner = payment.owner ?? 'shared';
+  if (owner !== 'shared') return ownerLabel(owner);
+  const percent = Math.round(payment.yourSharePercent ?? 50);
+  return `${ownerLabel('shared')} · ${t('money.yourSharePart', { percent: formatNumber(percent) })}`;
 }

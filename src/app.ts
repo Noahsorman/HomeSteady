@@ -2,7 +2,7 @@ import { renderShell } from './components/shell.js';
 import { todayIso } from './domain/calc.js';
 import { getLang, setLang, type Lang } from './i18n/index.js';
 import { getRoute, type Route } from './router.js';
-import { renderHome } from './pages/home.js';
+import { billsDialog, renderHome } from './pages/home.js';
 import { renderUpkeep } from './pages/upkeep.js';
 import { renderMoney } from './pages/money.js';
 import { renderProjects, type ProjectsSegment } from './pages/projects.js';
@@ -33,6 +33,8 @@ const pages: Record<Route, (ctx: PageContext) => string> = {
 let projectsSegment: ProjectsSegment = 'projects';
 // The record sheet currently open, if any
 let sheet: SheetState | null = null;
+// The costs dialog from the Home screen: 0 = this month, 1 = next month. Null when closed.
+let bills: { offset: 0 | 1 } | null = null;
 
 function renderSheetFor(state: SheetState): string {
   const editor = EDITORS[state.entity as keyof typeof EDITORS];
@@ -43,7 +45,10 @@ export async function mountApp(root: HTMLElement): Promise<void> {
   const render = (): void => {
     document.documentElement.lang = getLang();
     const page = pages[getRoute()]({ projectsSegment });
-    root.innerHTML = renderShell(getRoute(), page) + (sheet ? renderSheetFor(sheet) : '');
+    root.innerHTML =
+      renderShell(getRoute(), page) +
+      (sheet ? renderSheetFor(sheet) : '') +
+      (bills && !sheet ? billsDialog(data(), bills.offset) : '');
     revealShowMore(root);
   };
 
@@ -124,6 +129,21 @@ async function handleAction(dataset: DOMStringMap, render: () => void): Promise<
 
   if (action === 'projects-segment' && (value === 'projects' || value === 'lists')) {
     projectsSegment = value;
+    render();
+  }
+
+  if (action === 'open-bills') {
+    bills = { offset: 0 };
+    render();
+  }
+
+  if (action === 'bills-month' && (value === '0' || value === '1')) {
+    bills = { offset: value === '0' ? 0 : 1 };
+    render();
+  }
+
+  if (action === 'close-dialog') {
+    bills = null;
     render();
   }
 

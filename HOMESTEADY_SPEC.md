@@ -107,9 +107,10 @@ Sections, top to bottom:
 - Name (e.g. "Mortgage", "Car loan"), type (mortgage, car, student, other)
 - Original amount, current balance, interest rate, start date, end date
 - Balance can be updated manually, or estimated from the schedule
+- Amortization: the monthly payment split into interest and repayment for the next month, with months left and interest left if the payment stays the same. A payment that doesn't cover the interest is flagged.
 - Optional extra amortization entries that shorten the projected payoff
 
-**Payment**: the recurring outflow (bills, subscriptions, food estimate, loan payments).
+**Payment**: the recurring outflow (bills, subscriptions, food estimate, loan payments). Owner: you, partner, or shared. For a shared cost, your share in percent (50 % by default); the part that's yours is what the owner view adds up.
 - Name (e.g. "Electricity", "Water", "Insurance", "Netflix", "Car inspection")
 - Category: bill, subscription, food, other
 - Amount, frequency (monthly / quarterly / yearly)
@@ -127,9 +128,12 @@ Sections, top to bottom:
 - Monthly contribution (optional). No deadlines: a pot just grows each month.
 - Optional "idea" with a cost (e.g. "Thailand: 35 000 kr"). When the pot reaches it, the app shows: "We can travel to Thailand now."
 - Pots are reserved. Projects are never financed from them.
+- Owner: you or partner. Savings are never shared between you.
 
 ### 4.4 Projects
 - List of projects with a progress bar, status (planned / in progress / done), and a cover.
+- Priority (1 = first, optional): sets the order on the Projects page only. It doesn't change affordability.
+- ROI (optional): expected return in percent per year, shown as a chip on the project.
 - **Project detail:**
   - **Cover:** photo link if set, otherwise a tinted gradient with a category icon.
   - **Budget:** target, spent (sum of bought items plus manual expenses), remaining.
@@ -165,8 +169,8 @@ Sections, top to bottom:
 ### 4.8 Forecast and project planning
 
 **Balance and money types**
-- **Total balance:** what's in all accounts today, entered by hand. It includes the savings pots.
-- **Reserved:** the sum of savings pots. Not available for projects.
+- **Total balance:** what's in all accounts today, entered by hand. It includes the savings pots, stocks, funds and pension.
+- **Reserved:** savings pots, stocks, funds and pension. Not available for projects.
 - **Free balance:** total balance − reserved. This is what projects can draw on.
 - **Free cash flow per month:** net income (both partners) − monthly costs − loan payments − yearly costs spread across 12 months − pot contributions.
 - **Safety margin:** a buffer held back from the free balance. Default 10 % of monthly net income, adjustable by the user.
@@ -236,7 +240,7 @@ Monetary amounts are stored as integers in öre (1/100 kr) to avoid rounding err
 - **Payment-to-income:** `sum(monthly loan payments) ÷ (sum(grossAmount of income, monthly))`.
 - **Net worth:** `sum(savings balances) − sum(loan balances)`.
 - **Yearly cost spread:** `sum(yearly payment amounts) ÷ 12` per month. Quarterly: `× 4 ÷ 12`.
-- **Free balance:** `total balance − sum(savings pot balances)`.
+- **Free balance:** `total balance − sum(savings pot balances) − sum(stock, fund and pension balances)`.
 - **Free cash flow:** `net income − monthly costs − loan payments − yearly spread − pot contributions`.
 - **Months until a project is affordable:** `(remaining budget + safety margin − free balance) ÷ monthly free cash flow`, rounded up. Zero if already covered. Undefined (grey) if free cash flow ≤ 0.
 - **Heavy month:** scheduled costs in a month exceed `monthly spread + surplus`.

@@ -66,6 +66,11 @@ const SAVINGS_KIND_LABELS: Record<SavingsKind, TKey> = {
   pension: 'savingsKind.pension',
 };
 const SAVINGS_KIND_OPTIONS = SAVINGS_KINDS.map((value) => ({ value, label: SAVINGS_KIND_LABELS[value] }));
+// Savings belong to one of you, never to both: a shared pot is split by the costs, not by its owner.
+const PERSON_OPTIONS = [
+  { value: 'you', label: 'common.you' as TKey },
+  { value: 'partner', label: 'common.partner' as TKey },
+];
 
 const balance: EntityEditor = {
   titleNew: 'editor.balanceTitle',
@@ -95,6 +100,7 @@ const savings: EntityEditor = {
   fields: (): FieldDef[] => [
     { key: 'name', label: 'f.name', kind: 'text' },
     { key: 'kind', label: 'f.kind', kind: 'select', options: SAVINGS_KIND_OPTIONS },
+    { key: 'owner', label: 'f.owner', kind: 'select', options: PERSON_OPTIONS },
     { key: 'balance', label: 'f.balance', kind: 'money' },
     { key: 'monthly', label: 'f.monthly', kind: 'money' },
     { key: 'returnPercent', label: 'f.returnPercent', kind: 'number' },
@@ -106,6 +112,7 @@ const savings: EntityEditor = {
     return {
       name: pot?.name ?? '',
       kind: pot?.kind ?? 'pot',
+      owner: pot?.owner ?? 'you',
       returnPercent: pot?.returnPercent === undefined ? '' : String(pot.returnPercent),
       balance: oreToText(pot?.balanceOre),
       monthly: oreToText(pot?.monthlyOre),
@@ -129,6 +136,7 @@ const savings: EntityEditor = {
     if ((ideaName === undefined) !== (ideaOre === undefined)) return 'editor.errIdea';
 
     const kind = SAVINGS_KINDS.includes(values.kind as SavingsKind) ? (values.kind as SavingsKind) : 'pot';
+    const owner = values.owner === 'partner' ? 'partner' : 'you';
     // Return only matters for stocks and pension; it's ignored for a bank pot.
     const returnPercent = kind !== 'pot' && hasText(values.returnPercent) ? parseDecimal(values.returnPercent) : undefined;
     if (returnPercent === null || (returnPercent !== undefined && (returnPercent < -50 || returnPercent > 50))) {
@@ -139,6 +147,7 @@ const savings: EntityEditor = {
       id: id ?? newId(),
       name,
       balanceOre,
+      owner,
       ...(kind !== 'pot' ? { kind } : {}),
       ...(returnPercent !== undefined ? { returnPercent } : {}),
       ...(monthlyOre !== undefined ? { monthlyOre } : {}),
@@ -162,6 +171,8 @@ const payments: EntityEditor = {
       options: [{ value: '', label: 'f.noLoan' }, ...d.loans.map((loan) => ({ value: loan.id, text: loan.name }))],
     },
     { key: 'category', label: 'f.category', kind: 'select', options: CATEGORY_OPTIONS },
+    { key: 'owner', label: 'f.owner', kind: 'select', options: OWNER_OPTIONS },
+    { key: 'yourShare', label: 'f.yourShare', kind: 'number' },
     { key: 'amount', label: 'f.amount', kind: 'money' },
     { key: 'frequency', label: 'f.frequency', kind: 'select', options: FREQUENCY_OPTIONS },
     { key: 'dueDay', label: 'f.dueDay', kind: 'number' },
@@ -174,6 +185,8 @@ const payments: EntityEditor = {
       name: payment?.name ?? '',
       loanId: payment?.loanId ?? '',
       category: payment?.category ?? 'bill',
+      owner: payment?.owner ?? 'shared',
+      yourShare: String(payment?.yourSharePercent ?? 50),
       amount: oreToText(payment?.amountOre),
       frequency: payment?.frequency ?? 'monthly',
       dueDay: payment?.dueDay === undefined ? '' : String(payment.dueDay),
@@ -204,12 +217,22 @@ const payments: EntityEditor = {
       nextDueDate = values.nextDueDate;
     }
 
+    // Shared costs need your share of them, as a percentage. Your own or the partner's are all yours or none.
+    const owner = OWNERS.includes(values.owner as Owner) ? (values.owner as Owner) : 'shared';
+    let yourSharePercent: number | undefined;
+    if (owner === 'shared') {
+      yourSharePercent = hasText(values.yourShare) ? (parseDecimal(values.yourShare) ?? -1) : 50;
+      if (yourSharePercent < 0 || yourSharePercent > 100) return 'editor.errShare';
+    }
+
     const record: Payment = {
       id: id ?? newId(),
       name,
       amountOre,
       frequency,
       category: CATEGORIES.includes(values.category as PaymentCategory) ? (values.category as PaymentCategory) : 'other',
+      owner,
+      ...(yourSharePercent !== undefined ? { yourSharePercent } : {}),
       ...(dueDay !== undefined ? { dueDay } : {}),
       ...(nextDueDate !== undefined ? { nextDueDate } : {}),
       ...(values.loanId ? { loanId: values.loanId } : {}),
@@ -329,6 +352,8 @@ const projects: EntityEditor = {
     { key: 'status', label: 'f.status', kind: 'select', options: PROJECT_STATUS_OPTIONS },
     { key: 'budget', label: 'f.budget', kind: 'money' },
     { key: 'spent', label: 'f.spent', kind: 'money' },
+    { key: 'priority', label: 'f.priority', kind: 'number' },
+    { key: 'roi', label: 'f.roi', kind: 'number' },
     { key: 'description', label: 'f.description', kind: 'longtext' },
     { key: 'image', label: 'f.image', kind: 'image' },
   ],
@@ -339,6 +364,8 @@ const projects: EntityEditor = {
       status: project?.status ?? 'planned',
       budget: oreToText(project?.budgetOre),
       spent: oreToText(project?.spentOre ?? 0),
+      priority: project?.priority === undefined ? '' : String(project.priority),
+      roi: project?.roiPercent === undefined ? '' : String(project.roiPercent),
       description: project?.description ?? '',
       image: project?.image ?? '',
     };
@@ -354,6 +381,20 @@ const projects: EntityEditor = {
     const status = values.status as ProjectStatus;
     if (!PROJECT_STATUSES.includes(status)) return 'editor.errAmount';
 
+    // Priority only orders the projects: 1 is first. Left empty, the project sorts last.
+    let priority: number | undefined;
+    if (hasText(values.priority)) {
+      const parsed = parseDecimal(values.priority);
+      if (parsed === null || !Number.isInteger(parsed) || parsed < 1) return 'editor.errPriority';
+      priority = parsed;
+    }
+    let roiPercent: number | undefined;
+    if (hasText(values.roi)) {
+      const parsed = parseDecimal(values.roi);
+      if (parsed === null || parsed < -100 || parsed > 1000) return 'editor.errRoi';
+      roiPercent = parsed;
+    }
+
     const description = (values.description ?? '').trim();
     const image = values.image ?? '';
     const record: Project = {
@@ -362,6 +403,8 @@ const projects: EntityEditor = {
       status,
       budgetOre,
       spentOre,
+      ...(priority !== undefined ? { priority } : {}),
+      ...(roiPercent !== undefined ? { roiPercent } : {}),
       ...(description ? { description } : {}),
       ...(image.startsWith('data:image/') ? { image } : {}),
     };

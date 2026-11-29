@@ -208,9 +208,22 @@ export function latestBalanceOre(checks: BalanceCheck[]): number | null {
 const isBankPot = (item: Savings): boolean => (item.kind ?? 'pot') === 'pot';
 const isGrowth = (item: Savings): boolean => item.kind === 'investment' || item.kind === 'pension';
 
-/** Total money minus what's in bank savings pots. Only this can fund projects. Stocks and pension aren't in the total. */
+/** What's in bank savings pots. */
+export function bankPotsOre(savings: Savings[]): number {
+  return sum(savings.filter(isBankPot).map((item) => item.balanceOre));
+}
+
+/** What's in stocks, funds and pension. Part of the total, but never free to spend on projects. */
+export function growthOre(savings: Savings[]): number {
+  return sum(savings.filter(isGrowth).map((item) => item.balanceOre));
+}
+
+/**
+ * Total money minus bank pots, stocks and pension. Only this can fund projects.
+ * The total includes all three, so they are taken out here.
+ */
 export function freeBalanceOre(totalOre: number, savings: Savings[]): number {
-  return totalOre - sum(savings.filter(isBankPot).map((item) => item.balanceOre));
+  return totalOre - bankPotsOre(savings) - growthOre(savings);
 }
 
 export interface NextMillion {
@@ -299,6 +312,55 @@ function dueInMonth(payment: Payment, monthIdx: number, startIdx: number): boole
   // An overdue due date is moved forward to its next occurrence within the forecast.
   if (first < startIdx) first += Math.ceil((startIdx - first) / step) * step;
   return monthIdx >= first && (monthIdx - first) % step === 0;
+}
+
+/** Every cost due in the month: all monthly costs, plus quarterly and yearly ones that fall in that month. */
+export function paymentsDueInMonth(payments: Payment[], monthIdx: number, startIdx: number): Payment[] {
+  return payments.filter((payment) => payment.frequency === 'monthly' || dueInMonth(payment, monthIdx, startIdx));
+}
+
+/**
+ * The part of a cost that's yours. Your own costs are all yours, the partner's are none, and a shared
+ * cost is split by yourSharePercent (50 % when not set). Older costs without an owner count as shared.
+ */
+export function yourPartOre(payment: Payment): number {
+  switch (payment.owner) {
+    case 'you':
+      return payment.amountOre;
+    case 'partner':
+      return 0;
+    default:
+      return Math.round((payment.amountOre * clampPercent(payment.yourSharePercent ?? 50)) / 100);
+  }
+}
+
+export interface Amortization {
+  /** Interest in the next month, in öre. */
+  interestOre: number;
+  /** What the next monthly payment repays of the loan itself, in öre. Negative if it doesn't cover interest. */
+  repaidOre: number;
+  /** Months until the loan is paid off at this payment. Null if the payment never covers the interest. */
+  monthsLeft: number | null;
+  /** Interest still to pay until the end, in öre. Null when monthsLeft is null. */
+  interestLeftOre: number | null;
+}
+
+/**
+ * Splits a monthly loan payment into interest and repayment, and works out how long the loan runs at the
+ * same payment. The rate is the yearly rate in percent, and interest is charged monthly (rate ÷ 12).
+ */
+export function amortization(balanceOre: number, rate: number, monthlyOre: number): Amortization {
+  const monthlyRate = rate / 100 / 12;
+  const interestOre = Math.round(balanceOre * monthlyRate);
+  const repaidOre = monthlyOre - interestOre;
+  if (balanceOre <= 0) return { interestOre: 0, repaidOre: 0, monthsLeft: 0, interestLeftOre: 0 };
+  if (monthlyOre <= interestOre) return { interestOre, repaidOre, monthsLeft: null, interestLeftOre: null };
+
+  const months =
+    monthlyRate === 0
+      ? Math.ceil(balanceOre / monthlyOre)
+      : Math.ceil(-Math.log(1 - (monthlyRate * balanceOre) / monthlyOre) / Math.log(1 + monthlyRate));
+  return { interestOre, repaidOre, monthsLeft: months, interestLeftOre: months * monthlyOre - balanceOre };
 }
 
 /** Monthly set-aside needed for yearly and quarterly costs, spread across the year. */
