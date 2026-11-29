@@ -107,6 +107,7 @@ Sections, top to bottom:
 - Name (e.g. "Mortgage", "Car loan"), type (mortgage, car, student, other)
 - Original amount, current balance, interest rate, start date, end date
 - Balance can be updated manually, or estimated from the schedule
+- Balance as of a date, and optional monthly amortization. With an amortization, the current balance is the entered balance minus one repayment per month since that date, so it doesn't need updating every month. Debt, loan progress and net worth use the current balance.
 - Amortization: the monthly payment split into interest and repayment for the next month, with months left and interest left if the payment stays the same. A payment that doesn't cover the interest is flagged.
 - Optional extra amortization entries that shorten the projected payoff
 
@@ -173,7 +174,7 @@ Sections, top to bottom:
 - **Reserved:** savings pots, stocks, funds and pension. Not available for projects.
 - **Free balance:** total balance − reserved. This is what projects can draw on.
 - **Free cash flow per month:** net income (both partners) − monthly costs − loan payments − yearly costs spread across 12 months − pot contributions.
-- **Safety margin:** a buffer held back from the free balance. Default 10 % of monthly net income, adjustable by the user.
+- **Safety margin:** a fixed amount in kronor, set by hand under Money. It's held back from the free balance. Not set means 0 kr.
 
 **Forecast view (next 24 months, default)**
 - A line chart of the free balance and each pot over time, with each project marked where it becomes affordable.
@@ -359,7 +360,7 @@ Status colours mean the same thing everywhere. Light theme comes later.
 - [x] Net income only in the forecast; partner income combined, with shares shown.
 - [x] Yearly and quarterly costs spread across months, with heavy months flagged.
 - [x] Monthly "Update balance" to-do, with forecast vs actual comparison.
-- [x] Safety margin: 10 % of monthly net income by default, adjustable.
+- [x] Safety margin: a fixed amount in kronor, set by hand. Not set means 0 kr.
 - [x] Project dates: simple formula (budget + margin − free balance) ÷ monthly free cash flow. Monthly steps only for cash gaps and heavy months.
 - [x] Forecast horizon: 24 months (default).
 

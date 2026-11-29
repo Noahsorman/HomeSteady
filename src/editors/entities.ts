@@ -22,6 +22,7 @@ import type {
   ShoppingList,
 } from '../domain/types.js';
 import type { TKey } from '../i18n/index.js';
+import { setMeta } from '../storage/db.js';
 import { deleteRecord, newId, saveRecord } from '../storage/repository.js';
 import { data, type Snapshot } from '../storage/snapshot.js';
 import { hasText, oreToText, parseDecimal, parseOre, type EntityEditor, type FieldDef, type Values } from '../ui/sheet.js';
@@ -294,7 +295,9 @@ const loans: EntityEditor = {
     { key: 'name', label: 'f.name', kind: 'text' },
     { key: 'kind', label: 'f.kind', kind: 'select', options: LOAN_KIND_OPTIONS },
     { key: 'original', label: 'f.original', kind: 'money' },
-    { key: 'balance', label: 'f.balance', kind: 'money' },
+    { key: 'balance', label: 'f.balanceOn', kind: 'money' },
+    { key: 'balanceDate', label: 'f.balanceDate', kind: 'date' },
+    { key: 'amortization', label: 'f.amortization', kind: 'money' },
     { key: 'rate', label: 'f.rate', kind: 'number' },
   ],
   initial: (d, id) => {
@@ -304,6 +307,8 @@ const loans: EntityEditor = {
       kind: loan?.kind ?? 'mortgage',
       original: oreToText(loan?.originalOre),
       balance: oreToText(loan?.balanceOre),
+      balanceDate: loan?.balanceDate ?? todayIso(),
+      amortization: oreToText(loan?.amortizationOre),
       rate: loan === undefined ? '' : String(loan.rate),
     };
   },
@@ -313,6 +318,13 @@ const loans: EntityEditor = {
     const originalOre = parseOre(values.original);
     const balanceOre = parseOre(values.balance);
     if (originalOre === null || balanceOre === null) return 'editor.errAmount';
+    if (!ISO_DATE.test(values.balanceDate ?? '')) return 'editor.errDate';
+    // Monthly amortization is optional. Left empty, the balance stays as entered.
+    let amortizationOre: number | undefined;
+    if (hasText(values.amortization)) {
+      amortizationOre = parseOre(values.amortization) ?? undefined;
+      if (amortizationOre === undefined) return 'editor.errAmount';
+    }
     const rate = parseDecimal(values.rate);
     if (rate === null || rate < 0) return 'editor.errRate';
 
@@ -322,6 +334,8 @@ const loans: EntityEditor = {
       kind: LOAN_KINDS.includes(values.kind as Loan['kind']) ? (values.kind as Loan['kind']) : 'other',
       originalOre,
       balanceOre,
+      balanceDate: values.balanceDate,
+      ...(amortizationOre !== undefined ? { amortizationOre } : {}),
       rate,
     };
     await saveRecord('loans', record);
@@ -743,7 +757,23 @@ const assets: EntityEditor = {
   remove: (id) => deleteRecord('assets', id),
 };
 
+// One amount, not a record: kept in the settings (see snapshot.ts). Opened without an id, so no delete button.
+const safetyMargin: EntityEditor = {
+  titleNew: 'editor.marginTitle',
+  titleEdit: 'editor.marginTitle',
+  fields: (): FieldDef[] => [{ key: 'margin', label: 'f.margin', kind: 'money' }],
+  initial: (d) => ({ margin: oreToText(d.settings.safetyMarginOre) }),
+  save: async (_id, values) => {
+    const marginOre = parseOre(values.margin);
+    if (marginOre === null) return 'editor.errAmount';
+    await setMeta('safetyMarginOre', String(marginOre));
+    return null;
+  },
+  remove: async () => {},
+};
+
 export const EDITORS = {
+  margin: safetyMargin,
   assets,
   maintenance,
   equipment,

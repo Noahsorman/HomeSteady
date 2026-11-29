@@ -21,7 +21,8 @@ export function planInputs(d: Snapshot): PlanInputs | null {
   return {
     totalOre,
     freeOre: calc.freeBalanceOre(totalOre, d.savings),
-    marginOre: calc.safetyMarginOre(netMonthlyOre),
+    // The safety margin is an amount set by hand, not a share of income.
+    marginOre: d.settings.safetyMarginOre ?? 0,
     cashFlowOre: calc.monthlyFreeCashFlowOre(netMonthlyOre, d.payments, potsMonthlyOre),
     netMonthlyOre,
     potsMonthlyOre,

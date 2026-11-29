@@ -1,8 +1,14 @@
-import { readAll } from './db.js';
+import { getMeta, readAll } from './db.js';
 import { STORE_NAMES, type Meta, type RecordMap, type StoreName } from './schema.js';
 
+/** App-wide settings, kept in the meta store rather than in a record list. */
+export interface Settings {
+  /** Kept back from the free balance, in öre. Left out until it's set. */
+  safetyMarginOre?: number;
+}
+
 /** Everything the screens need, loaded from IndexedDB. Deleted records are left out. */
-export type Snapshot = { [S in StoreName]: (RecordMap[S] & Meta)[] };
+export type Snapshot = { [S in StoreName]: (RecordMap[S] & Meta)[] } & { settings: Settings };
 
 let current: Snapshot | undefined;
 
@@ -19,6 +25,8 @@ export async function reloadSnapshot(): Promise<void> {
     name,
     (raw[index] as Meta[]).filter((record) => !record.deleted),
   ]);
-  current = Object.fromEntries(entries) as unknown as Snapshot;
+  const margin = await getMeta('safetyMarginOre');
+  const settings: Settings = margin === undefined ? {} : { safetyMarginOre: Number(margin) };
+  current = { ...(Object.fromEntries(entries) as unknown as Omit<Snapshot, 'settings'>), settings };
   window.dispatchEvent(new Event('data-changed'));
 }

@@ -20,7 +20,12 @@ export interface Loan {
   name: string;
   kind: 'mortgage' | 'car' | 'other';
   originalOre: number;
+  /** The balance on balanceDate. The current balance is rolled forward from it (see loanBalanceOre). */
   balanceOre: number;
+  /** The date the balance was true, YYYY-MM-DD. Left out means the balance is not rolled forward. */
+  balanceDate?: string;
+  /** Monthly repayment of the loan itself, in öre. Left out means the balance stays as entered. */
+  amortizationOre?: number;
   /** Annual interest rate in percent, e.g. 3.2 */
   rate: number;
 }

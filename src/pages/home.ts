@@ -47,7 +47,7 @@ function billsTile(d: Snapshot): string {
     todayIso: calc.todayIso(),
     months: 2,
   });
-  return `<button class="card tile tile-wide tile-bills" type="button" data-action="open-bills">
+  return `<button class="card tile tile-bills" type="button" data-action="open-bills">
     <span class="tile-label">${esc(t('home.bills'))}</span>
     <span class="bills-pair">
       <span class="bills-cell">

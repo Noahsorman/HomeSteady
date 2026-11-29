@@ -794,11 +794,6 @@
   line-height: 1;
 }
 
-/* Home: costs tile, wide across both columns, with this month and next month side by side. */
-.tile-wide {
-  grid-column: 1 / -1;
-}
-
 .tile-bills {
   width: 100%;
   min-height: 0;
@@ -808,9 +803,10 @@
   cursor: pointer;
 }
 
+/* Home: costs tile at normal card size, with this month and next month stacked. */
 .bills-pair {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: var(--space-3);
 }
 

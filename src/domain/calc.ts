@@ -57,8 +57,20 @@ export function shareOf(part: number, whole: number): number {
   return clampPercent((part / whole) * 100);
 }
 
+/**
+ * The loan's balance today. With an amortization, one monthly repayment comes off for each month since
+ * the balance date, so the balance doesn't need updating by hand every month. Never below zero.
+ */
+export function loanBalanceOre(loan: Loan, today: string = todayIso()): number {
+  if (loan.amortizationOre === undefined || loan.amortizationOre <= 0 || loan.balanceDate === undefined) {
+    return loan.balanceOre;
+  }
+  const months = Math.max(0, monthIndex(today) - monthIndex(loan.balanceDate));
+  return Math.max(0, loan.balanceOre - loan.amortizationOre * months);
+}
+
 export function totalDebtOre(loans: Loan[]): number {
-  return sum(loans.map((loan) => loan.balanceOre));
+  return sum(loans.map((loan) => loanBalanceOre(loan)));
 }
 
 /** Share of the original amount already paid off. */
@@ -180,7 +192,6 @@ export function upkeepScoreFrom(
 // ---- Planning: free balance, affordability and the forecast ----
 
 export const HORIZON_MONTHS = 24;
-export const SAFETY_MARGIN_PERCENT = 10;
 /** Projects affordable within this many months are shown as "soon" (amber). */
 export const SOON_MONTHS = 3;
 /** A month is heavy when its scheduled costs are this many times the average month. */
@@ -264,10 +275,6 @@ export function netMonthlyIncomeOre(incomes: Income[]): number {
 /** What's put into savings from the pay each month. Pension is left out: it's usually paid by the employer. */
 export function potContributionsOre(savings: Savings[]): number {
   return sum(savings.filter((item) => item.kind !== 'pension').map((item) => item.monthlyOre ?? 0));
-}
-
-export function safetyMarginOre(netMonthlyOre: number): number {
-  return (netMonthlyOre * SAFETY_MARGIN_PERCENT) / 100;
 }
 
 /** Monthly money left for projects: net income − all costs (yearly ones spread out) − pot contributions. */
