@@ -11,6 +11,7 @@ import type {
   Payment,
   Project,
   Savings,
+  Settings,
   ShoppingItem,
   ShoppingList,
 } from '../domain/types.js';
@@ -41,6 +42,7 @@ export interface RecordMap {
   balanceUpdates: BalanceUpdate;
   projectGoals: ProjectGoal;
   assets: Asset;
+  settings: Settings;
 }
 
 export type StoreName = keyof RecordMap;
@@ -60,4 +62,5 @@ export const STORE_NAMES = [
   'balanceUpdates',
   'projectGoals',
   'assets',
+  'settings',
 ] as const satisfies readonly StoreName[];

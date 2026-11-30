@@ -98,7 +98,8 @@ export function billsDialog(d: Snapshot, offset: 0 | 1): string {
  * one without shows what goes in each month.
  */
 function savingsTiles(d: Snapshot): Tile[] {
-  return d.savings.map((pot) => {
+  // Bank pots only: stocks and pension are left out for now.
+  return d.savings.filter(calc.isBankPot).map((pot) => {
     const goal = pot.ideaOre ?? 0;
     if (goal > 0) {
       const percent = calc.shareOf(pot.balanceOre, goal);
@@ -123,6 +124,20 @@ function savingsTiles(d: Snapshot): Tile[] {
       tone: pot.balanceOre < 0 ? ('alert' as Tone) : undefined,
     };
   });
+}
+
+/** Only shown when the bank pots are below the safety margin; nothing to say while it's covered. */
+function marginTile(d: Snapshot): Tile | null {
+  const marginOre = d.settings.find((item) => item.id === calc.SETTINGS_ID)?.safetyMarginOre;
+  const short = calc.marginShortfallOre(d.savings, marginOre);
+  if (marginOre === undefined || short === null || short === 0) return null;
+  return {
+    href: '#/money',
+    label: t('home.marginShort'),
+    value: `−${formatKr(short)}`,
+    caption: t('home.marginCaption', { savings: formatKr(calc.bankSavingsOre(d.savings)), margin: formatKr(marginOre) }),
+    tone: 'alert',
+  };
 }
 
 function projectTile(d: Snapshot): Tile | null {
@@ -152,7 +167,10 @@ function upkeepTile(d: Snapshot): Tile | null {
   };
 }
 
-/** Stocks, funds and pension passing the next whole million. */
+/**
+ * Stocks, funds and pension passing the next whole million.
+ * Not shown for now: stocks and pension are left out while the app covers the household budget.
+ */
 function millionTile(d: Snapshot): Tile {
   const next = calc.nextMillion(d.savings);
   // No pot is marked as stocks or pension yet: say how to get the card going instead of hiding it.
@@ -197,10 +215,11 @@ export function renderHome(): string {
   const priorities = [...d.maintenance].sort((a, b) => a.nextDue.localeCompare(b.nextDue)).slice(0, 5);
 
   const tiles = [
+    marginTile(d),
     ...savingsTiles(d),
     projectTile(d),
     upkeepTile(d),
-    millionTile(d),
+    // millionTile(d),
   ].filter((item): item is Tile => item !== null);
 
   return `

@@ -39,6 +39,13 @@ export interface Loan {
 }
 
 /** Something owned that counts towards net worth, such as the house or a car, at its estimated value. */
+/** Household settings. One record, id 'money'. Kept in its own store so it's in backups. */
+export interface Settings {
+  id: string;
+  /** What the bank pots together should never go below. Unset means no margin. */
+  safetyMarginOre?: number;
+}
+
 export interface Asset {
   id: string;
   name: string;

@@ -6,7 +6,7 @@ import type { Snapshot } from '../storage/snapshot.js';
 import { data } from '../storage/snapshot.js';
 import { esc } from '../ui/escape.js';
 import { card, list, progressBar, row, section } from '../ui/components.js';
-import { addButton, openAttrs } from '../ui/sheet.js';
+import { addButton, openAttrs, openNewAttrs } from '../ui/sheet.js';
 
 const CATEGORY_KEYS: Record<PaymentCategory, TKey> = {
   bill: 'category.bill',
@@ -22,19 +22,46 @@ const FREQUENCY_KEYS: Record<Frequency, TKey> = {
 };
 
 function overview(d: Snapshot): string {
-  const netWorth = calc.netWorthOre(d.savings, d.assets, d.loans);
-  const savingsOre = d.savings.reduce((total, pot) => total + pot.balanceOre, 0);
-  const assetsOre = d.assets.reduce((total, asset) => total + asset.valueOre, 0);
-  const parts = t('money.netWorthParts', {
-    savings: formatKr(savingsOre),
-    assets: formatKr(assetsOre),
-    loans: formatKr(calc.totalDebtOre(d.loans)),
-  });
+  // Net worth is left out for now: the app covers the household budget only. Kept here to bring it back.
+  // const netWorth = calc.netWorthOre(d.savings, d.assets, d.loans);
+  // const savingsOre = d.savings.reduce((total, pot) => total + pot.balanceOre, 0);
+  // const assetsOre = d.assets.reduce((total, asset) => total + asset.valueOre, 0);
+  // const parts = t('money.netWorthParts', {
+  //   savings: formatKr(savingsOre),
+  //   assets: formatKr(assetsOre),
+  //   loans: formatKr(calc.totalDebtOre(d.loans)),
+  // });
+  //   <div class="stat-label">${esc(t('money.netWorth'))}</div>
+  //   <div class="stat-value">${esc(formatKr(netWorth))}</div>
+  //   <div class="muted small">${esc(parts)}</div>
   return card(`
-    <div class="stat-label">${esc(t('money.netWorth'))}</div>
-    <div class="stat-value">${esc(formatKr(netWorth))}</div>
-    <div class="muted small">${esc(parts)}</div>
-    <div class="stat-label">${esc(t('money.monthlyOutgoings'))}: ${esc(formatKr(calc.monthlyPaymentsOre(d.payments)))}${esc(t('money.perMonth'))}</div>`);
+    <div class="stat-label">${esc(t('money.monthlyOutgoings'))}</div>
+    <div class="stat-value">${esc(formatKr(calc.monthlyPaymentsOre(d.payments)))}${esc(t('money.perMonth'))}</div>`);
+}
+
+/**
+ * The safety margin: what the bank pots together should never go below. Tapping it sets the amount.
+ * Red when the pots are below it.
+ */
+function marginRow(d: Snapshot): string {
+  const marginOre = d.settings.find((item) => item.id === calc.SETTINGS_ID)?.safetyMarginOre;
+  const short = calc.marginShortfallOre(d.savings, marginOre);
+  const savings = formatKr(calc.bankSavingsOre(d.savings));
+  const attrs = openNewAttrs('safetyMargin');
+  if (marginOre === undefined || short === null) {
+    return list(row({ title: t('money.safetyMargin'), sub: t('money.marginNotSet'), aside: '–', attrs }));
+  }
+  const status =
+    short > 0
+      ? `<div class="row-sub tone-alert">${esc(t('money.marginShort', { amount: formatKr(short), savings }))}</div>`
+      : `<div class="row-sub tone-ok">${esc(t('money.marginOk', { savings }))}</div>`;
+  return list(`<li class="row"${attrs}>
+    <div class="row-main">
+      <div class="row-title">${esc(t('money.safetyMargin'))}</div>
+      ${status}
+    </div>
+    <div class="row-aside">${esc(formatKr(marginOre))}</div>
+  </li>`);
 }
 
 function debtProgress(d: Snapshot): string {
@@ -70,6 +97,7 @@ function ratios(d: Snapshot): string {
     <p class="muted small">${esc(t('money.ratioHint'))}</p>`);
 }
 
+// Assets only feed net worth, which is left out for now. Kept to bring it back.
 function assetList(d: Snapshot): string {
   if (d.assets.length === 0) return card(`<p class="muted">${esc(t('money.noAssets'))}</p>`);
   return list(
@@ -177,9 +205,11 @@ function incomeList(d: Snapshot): string {
 }
 
 // Savings pots: no deadlines. An optional "idea" shows when the pot can pay for it.
+// Only bank pots: stocks and pension are left out for now, as the app covers the household budget.
 function potsList(d: Snapshot): string {
   return list(
     d.savings
+      .filter(calc.isBankPot)
       .map((pot) => {
         const owner = pot.owner === undefined ? '' : ` · ${ownerLabel(pot.owner)}`;
         const monthly = (pot.monthlyOre ? ` · ${formatKr(pot.monthlyOre)}${t('money.perMonth')}` : '') + owner;
@@ -231,10 +261,12 @@ export function renderMoney(): string {
   const d = data();
   return [
     overview(d),
+    section(t('money.safetyMargin'), marginRow(d)),
     debtProgress(d),
     ratios(d),
     section(t('money.forecast'), forecastList(d)),
-    section(t('money.assets'), assetList(d), addButton('assets', 'money.addAsset')),
+    // Left out with net worth for now:
+    // section(t('money.assets'), assetList(d), addButton('assets', 'money.addAsset')),
     section(t('money.loans'), loanList(d), addButton('loans', 'money.addLoan')),
     section(t('money.monthlyCosts'), monthlyCostsList(d), addButton('payments', 'money.addPayment')),
     section(t('money.income'), incomeList(d), addButton('income', 'money.addIncome')),

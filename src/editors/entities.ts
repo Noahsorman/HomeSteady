@@ -1,4 +1,4 @@
-import { isBankPot, monthOf, todayIso } from '../domain/calc.js';
+import { isBankPot, monthOf, SETTINGS_ID, todayIso } from '../domain/calc.js';
 import { RECURRENCE_LABELS, TASK_RECURRENCES } from '../domain/recurrence.js';
 import type {
   Asset,
@@ -16,6 +16,7 @@ import type {
   ProjectStatus,
   Savings,
   SavingsKind,
+  Settings,
   ShoppingItem,
   TaskRecurrence,
   ShoppingList,
@@ -77,11 +78,12 @@ const savings: EntityEditor = {
   titleEdit: 'editor.potEdit',
   fields: (): FieldDef[] => [
     { key: 'name', label: 'f.name', kind: 'text' },
-    { key: 'kind', label: 'f.kind', kind: 'select', options: SAVINGS_KIND_OPTIONS },
+    // Stocks and pension are left out for now (household budget only). Put back to bring them back.
+    // { key: 'kind', label: 'f.kind', kind: 'select', options: SAVINGS_KIND_OPTIONS },
     { key: 'owner', label: 'f.owner', kind: 'select', options: PERSON_OPTIONS },
     { key: 'balance', label: 'f.balance', kind: 'money' },
     { key: 'monthly', label: 'f.monthly', kind: 'money' },
-    { key: 'returnPercent', label: 'f.returnPercent', kind: 'number' },
+    // { key: 'returnPercent', label: 'f.returnPercent', kind: 'number' },
     { key: 'idea', label: 'f.idea', kind: 'text' },
     { key: 'ideaCost', label: 'f.ideaCost', kind: 'money' },
   ],
@@ -137,6 +139,24 @@ const savings: EntityEditor = {
     return null;
   },
   remove: (id) => deleteRecord('savings', id),
+};
+
+/** The safety margin. One record, opened without an id; leave the amount empty to have no margin. */
+const safetyMargin: EntityEditor = {
+  titleNew: 'editor.marginTitle',
+  titleEdit: 'editor.marginTitle',
+  fields: (): FieldDef[] => [{ key: 'margin', label: 'f.margin', kind: 'money' }],
+  initial: (d) => ({ margin: oreToText(d.settings.find((item) => item.id === SETTINGS_ID)?.safetyMarginOre) }),
+  save: async (_id, values) => {
+    const marginOre = hasText(values.margin) ? parseOre(values.margin) : undefined;
+    if (marginOre === null) return 'editor.errAmount';
+    const current = data().settings.find((item) => item.id === SETTINGS_ID);
+    const { safetyMarginOre: _old, ...rest } = current ?? { id: SETTINGS_ID };
+    const record: Settings = { ...rest, id: SETTINGS_ID, ...(marginOre ? { safetyMarginOre: marginOre } : {}) };
+    await saveRecord('settings', record);
+    return null;
+  },
+  remove: async () => {},
 };
 
 const payments: EntityEditor = {
@@ -764,6 +784,7 @@ export const EDITORS = {
   equipment,
   houseFacts,
   savings,
+  safetyMargin,
   payments,
   income,
   loans,

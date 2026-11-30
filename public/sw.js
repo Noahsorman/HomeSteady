@@ -1,6 +1,6 @@
 // Homesteady service worker: stale-while-revalidate for same-origin GET requests.
 // Registered only outside localhost (see src/main.ts).
-const CACHE = 'homesteady-v12';
+const CACHE = 'homesteady-v13';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './index.html', './manifest.webmanifest', './icons/logo.svg'])));
