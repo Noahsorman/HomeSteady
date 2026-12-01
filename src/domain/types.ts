@@ -42,8 +42,10 @@ export interface Loan {
 /** Household settings. One record, id 'money'. Kept in its own store so it's in backups. */
 export interface Settings {
   id: string;
-  /** What the bank pots together should never go below. Unset means no margin. */
+  /** How much you want in the safety margin. Unset means no margin. Separate from the savings pots. */
   safetyMarginOre?: number;
+  /** How much is in the safety margin now, entered by hand. */
+  safetyHaveOre?: number;
 }
 
 export interface Asset {

@@ -40,21 +40,22 @@ function overview(d: Snapshot): string {
 }
 
 /**
- * The safety margin: what the bank pots together should never go below. Tapping it sets the amount.
- * Red when the pots are below it.
+ * The safety margin: what you want in it and what you have, both entered by hand and kept apart from
+ * the savings pots. Tapping it opens the form. Red when there's less than the target.
  */
 function marginRow(d: Snapshot): string {
-  const marginOre = d.settings.find((item) => item.id === calc.SETTINGS_ID)?.safetyMarginOre;
-  const short = calc.marginShortfallOre(d.savings, marginOre);
-  const savings = formatKr(calc.bankSavingsOre(d.savings));
+  const settings = d.settings.find((item) => item.id === calc.SETTINGS_ID);
+  const marginOre = settings?.safetyMarginOre;
+  const short = calc.marginShortfallOre(marginOre, settings?.safetyHaveOre);
+  const have = formatKr(settings?.safetyHaveOre ?? 0);
   const attrs = openNewAttrs('safetyMargin');
   if (marginOre === undefined || short === null) {
     return list(row({ title: t('money.safetyMargin'), sub: t('money.marginNotSet'), aside: '–', attrs }));
   }
   const status =
     short > 0
-      ? `<div class="row-sub tone-alert">${esc(t('money.marginShort', { amount: formatKr(short), savings }))}</div>`
-      : `<div class="row-sub tone-ok">${esc(t('money.marginOk', { savings }))}</div>`;
+      ? `<div class="row-sub tone-alert">${esc(t('money.marginShort', { amount: formatKr(short), have }))}</div>`
+      : `<div class="row-sub tone-ok">${esc(t('money.marginOk', { have }))}</div>`;
   return list(`<li class="row"${attrs}>
     <div class="row-main">
       <div class="row-title">${esc(t('money.safetyMargin'))}</div>

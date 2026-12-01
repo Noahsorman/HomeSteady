@@ -239,15 +239,10 @@ export const isBankPot = (item: Savings): boolean => (item.kind ?? 'pot') === 'p
 /** The id of the single settings record. */
 export const SETTINGS_ID = 'money';
 
-/** What's in the bank pots together. Stocks and pension are left out: they're not the household's money to spend. */
-export function bankSavingsOre(savings: Savings[]): number {
-  return sum(savings.filter(isBankPot).map((pot) => pot.balanceOre));
-}
-
-/** How far the bank pots are below the safety margin: 0 when it's covered, null when no margin is set. */
-export function marginShortfallOre(savings: Savings[], marginOre: number | undefined): number | null {
+/** How much is missing from the safety margin: 0 when it's covered, null when no margin is set. */
+export function marginShortfallOre(marginOre: number | undefined, haveOre: number | undefined): number | null {
   if (marginOre === undefined || marginOre <= 0) return null;
-  return Math.max(0, marginOre - bankSavingsOre(savings));
+  return Math.max(0, marginOre - (haveOre ?? 0));
 }
 const isGrowth = (item: Savings): boolean => item.kind === 'investment' || item.kind === 'pension';
 

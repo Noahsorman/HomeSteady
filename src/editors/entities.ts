@@ -141,18 +141,30 @@ const savings: EntityEditor = {
   remove: (id) => deleteRecord('savings', id),
 };
 
-/** The safety margin. One record, opened without an id; leave the amount empty to have no margin. */
+/** The safety margin: what you want in it and what you have. One record, opened without an id; leave the target empty for no margin. */
 const safetyMargin: EntityEditor = {
   titleNew: 'editor.marginTitle',
   titleEdit: 'editor.marginTitle',
-  fields: (): FieldDef[] => [{ key: 'margin', label: 'f.margin', kind: 'money' }],
-  initial: (d) => ({ margin: oreToText(d.settings.find((item) => item.id === SETTINGS_ID)?.safetyMarginOre) }),
+  fields: (): FieldDef[] => [
+    { key: 'margin', label: 'f.margin', kind: 'money' },
+    { key: 'have', label: 'f.marginHave', kind: 'money' },
+  ],
+  initial: (d) => {
+    const settings = d.settings.find((item) => item.id === SETTINGS_ID);
+    return { margin: oreToText(settings?.safetyMarginOre), have: oreToText(settings?.safetyHaveOre) };
+  },
   save: async (_id, values) => {
     const marginOre = hasText(values.margin) ? parseOre(values.margin) : undefined;
-    if (marginOre === null) return 'editor.errAmount';
+    const haveOre = hasText(values.have) ? parseOre(values.have) : undefined;
+    if (marginOre === null || haveOre === null) return 'editor.errAmount';
     const current = data().settings.find((item) => item.id === SETTINGS_ID);
-    const { safetyMarginOre: _old, ...rest } = current ?? { id: SETTINGS_ID };
-    const record: Settings = { ...rest, id: SETTINGS_ID, ...(marginOre ? { safetyMarginOre: marginOre } : {}) };
+    const { safetyMarginOre: _margin, safetyHaveOre: _have, ...rest } = current ?? { id: SETTINGS_ID };
+    const record: Settings = {
+      ...rest,
+      id: SETTINGS_ID,
+      ...(marginOre ? { safetyMarginOre: marginOre } : {}),
+      ...(haveOre !== undefined ? { safetyHaveOre: haveOre } : {}),
+    };
     await saveRecord('settings', record);
     return null;
   },

@@ -26,7 +26,7 @@ API sync through Home Assistant is step 2 of Phase 6. There is no cloud backend.
 - Amounts are stored as integers in öre.
 - Savings and loan balances are stored as they are now. On the 1st of each month (`src/storage/monthly.ts`, run at startup and when the app comes back into view) each pot gets its monthly saving and each loan its amortization taken off; `updatedThrough` on each record says which month it's current for. Each applied month is logged and shown at the bottom of the More page.
 - Projects are paid from a savings pot (`potId`). Raising a project's "spent" takes the difference from the pot.
-- The safety margin (Money page, stored in the `settings` store) is compared with the bank pots together. Home shows a red card only while the pots are below it.
+- The safety margin (Money page, stored in the `settings` store) has two hand-entered amounts, what you want and what you have, kept apart from the savings pots. Home shows a red card only while you have less than you want.
 - For now the app covers the household budget only: net worth, assets, stocks and pension are hidden (commented out in `src/pages/money.ts`, `src/pages/home.ts` and the savings editor), not deleted.
 - The service worker is only registered outside localhost.
 - App icons live in `public/icons/`. The PNGs are rendered from `logo.svg`; regenerate them if the logo changes.

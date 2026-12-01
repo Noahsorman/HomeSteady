@@ -126,16 +126,17 @@ function savingsTiles(d: Snapshot): Tile[] {
   });
 }
 
-/** Only shown when the bank pots are below the safety margin; nothing to say while it's covered. */
+/** Only shown when there's less in the safety margin than you want; nothing to say while it's covered. */
 function marginTile(d: Snapshot): Tile | null {
-  const marginOre = d.settings.find((item) => item.id === calc.SETTINGS_ID)?.safetyMarginOre;
-  const short = calc.marginShortfallOre(d.savings, marginOre);
+  const settings = d.settings.find((item) => item.id === calc.SETTINGS_ID);
+  const marginOre = settings?.safetyMarginOre;
+  const short = calc.marginShortfallOre(marginOre, settings?.safetyHaveOre);
   if (marginOre === undefined || short === null || short === 0) return null;
   return {
     href: '#/money',
     label: t('home.marginShort'),
     value: `−${formatKr(short)}`,
-    caption: t('home.marginCaption', { savings: formatKr(calc.bankSavingsOre(d.savings)), margin: formatKr(marginOre) }),
+    caption: t('home.marginCaption', { have: formatKr(settings?.safetyHaveOre ?? 0), margin: formatKr(marginOre) }),
     tone: 'alert',
   };
 }
