@@ -7,6 +7,7 @@ import type {
   Payment,
   Project,
   Savings,
+  ShoppingItem,
   TaskRecurrence,
 } from './types.js';
 
@@ -112,6 +113,26 @@ export function grossAnnualIncomeOre(incomes: Income[]): number {
 
 export function monthlyPaymentsOre(payments: Payment[]): number {
   return sum(payments.map((payment) => toMonthlyOre(payment.amountOre, payment.frequency)));
+}
+
+/** Net pay per month, with yearly and quarterly income spread out. */
+export function netMonthlyIncomeOre(incomes: Income[]): number {
+  return sum(incomes.map((income) => toMonthlyOre(income.netOre, income.frequency)));
+}
+
+/** Monthly amounts put into savings. Pension is left out: it's usually paid by the employer. */
+export function monthlySavingsOre(savings: Savings[]): number {
+  return sum(savings.filter((item) => item.kind !== 'pension').map((item) => item.monthlyOre ?? 0));
+}
+
+/** Sum of the prices on items. Items without a price count as 0. */
+export function itemsTotalOre(items: ShoppingItem[]): number {
+  return sum(items.map((item) => item.priceOre ?? 0));
+}
+
+/** The price still to pay: the items not yet bought. */
+export function itemsToBuyOre(items: ShoppingItem[]): number {
+  return itemsTotalOre(items.filter((item) => !item.bought));
 }
 
 export function monthlyLoanPaymentsOre(payments: Payment[]): number {
@@ -436,4 +457,17 @@ export function nextAffordableProject(
 /** The task due first, overdue ones included. Null when there are no tasks. */
 export function nextTask(tasks: MaintenanceTask[]): MaintenanceTask | null {
   return tasks.reduce<MaintenanceTask | null>((first, task) => (first === null || task.nextDue < first.nextDue ? task : first), null);
+}
+
+/** The middle value. With an even count, the average of the two middle values. 0 for an empty list. */
+export function median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0 ? ((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2 : (sorted[middle] ?? 0);
+}
+
+/** What's due in each of the next twelve months, starting with this one. Quarterly and yearly items land in their month. */
+export function dueCostsNext12Ore(payments: Payment[], todayIso: string): number[] {
+  return forecastMonths({ payments, todayIso, months: 12 }).map((month) => month.scheduledOre);
 }

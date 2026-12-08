@@ -2,9 +2,9 @@ import { formatKr, formatNumber } from '../format.js';
 import { t, type TKey } from '../i18n/index.js';
 import * as calc from '../domain/calc.js';
 import type { Affordability, AffordabilityStatus } from '../domain/calc.js';
-import type { Project, ProjectGoal, ProjectStatus, ShoppingItem, ShoppingList } from '../domain/types.js';
+import type { ItemKind, Project, ProjectGoal, ProjectStatus, ShoppingItem, ShoppingList } from '../domain/types.js';
 import { data, type Snapshot } from '../storage/snapshot.js';
-import { esc } from '../ui/escape.js';
+import { esc, rich } from '../ui/escape.js';
 import { card, progressBar, type Tone } from '../ui/components.js';
 import { addButton, openAttrs } from '../ui/sheet.js';
 
@@ -48,16 +48,29 @@ function tick(action: 'toggle-item' | 'toggle-goal', id: string, done: boolean, 
   return `<button class="check-btn" type="button" data-action="${action}" data-value="${esc(id)}" aria-label="${esc(label)}" aria-pressed="${done}"><span class="check${done ? ' is-checked' : ''}" aria-hidden="true"></span></button>`;
 }
 
+const KIND_KEYS: Record<ItemKind, TKey> = { material: 'kind.material', service: 'kind.service' };
+
 function itemRow(item: ShoppingItem): string {
   // Only http and https links are saved (see the item editor), so these are safe to open.
   const link = item.url
     ? `<a class="item-link" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(t('lists.link'))} ↗</a>`
     : '';
+  const price =
+    item.priceOre === undefined
+      ? ''
+      : `<span class="item-price muted small">${esc(formatKr(item.priceOre))}${item.kind ? ` · ${esc(t(KIND_KEYS[item.kind]))}` : ''}</span>`;
   return `<li class="item${item.bought ? ' is-bought' : ''}">
     ${tick('toggle-item', item.id, item.bought, t('lists.toggle', { name: item.name }))}
     <span class="item-name"${openAttrs('listItems', item.id)}>${esc(item.name)}</span>
+    ${price}
     ${link}
   </li>`;
+}
+
+/** Totals of a list: what's still to buy and the whole list. Empty when no item has a price. */
+function priceTotals(items: ShoppingItem[]): string {
+  if (!items.some((item) => item.priceOre !== undefined)) return '';
+  return `<span class="muted small">${esc(t('lists.toBuy', { amount: formatKr(calc.itemsToBuyOre(items)) }))} · ${esc(t('lists.total', { amount: formatKr(calc.itemsTotalOre(items)) }))}</span>`;
 }
 
 /** One buy list: its title, progress, items, and a button to add an item to it. */
@@ -69,6 +82,7 @@ function buyList(list: ShoppingList, items: ShoppingItem[]): string {
       <span class="muted small">${esc(t('lists.progress', { done: bought, total: items.length }))}</span>
       ${addButton('listItems', 'lists.addItem', { preset: ['listId', list.id], small: true })}
     </div>
+    ${priceTotals(items) ? `<div>${priceTotals(items)}</div>` : ''}
     ${progressBar(calc.shareOf(bought, items.length), 'ok')}
     <ul class="items">${items.map(itemRow).join('')}</ul>
   </div>`;
@@ -81,9 +95,16 @@ function buyList(list: ShoppingList, items: ShoppingItem[]): string {
 function description(text: string | undefined): string {
   if (!text) return '';
   return `<div class="desc-wrap">
-    <p class="desc is-clamped">${esc(text)}</p>
+    <p class="desc is-clamped">${rich(text)}</p>
     <button class="link-btn" type="button" data-action="toggle-desc" data-more="${esc(t('common.showMore'))}" data-less="${esc(t('common.showLess'))}" hidden>${esc(t('common.showMore'))}</button>
   </div>`;
+}
+
+/** Every item under the project's milestones. */
+function projectItems(project: Project, d: Snapshot): ShoppingItem[] {
+  const goalIds = new Set(d.projectGoals.filter((goal) => goal.projectId === project.id).map((goal) => goal.id));
+  const listIds = new Set(d.lists.filter((list) => list.goalId !== undefined && goalIds.has(list.goalId)).map((list) => list.id));
+  return d.listItems.filter((item) => listIds.has(item.listId));
 }
 
 /** A milestone with its items listed straight under it. The items' list is hidden plumbing. */
@@ -99,6 +120,7 @@ function goalBlock(goal: ProjectGoal, d: Snapshot): string {
       ${addButton('listItems', 'lists.addItem', { preset: ['goalId', goal.id], small: true })}
     </div>
     ${description(goal.description)}
+    ${priceTotals(items) ? `<div>${priceTotals(items)}</div>` : ''}
     ${items.length > 0 ? progressBar(calc.shareOf(bought, items.length), 'ok') : ''}
     ${items.length > 0 ? `<ul class="items">${items.map(itemRow).join('')}</ul>` : ''}
   </div>`;
@@ -135,6 +157,22 @@ function potLine(project: Project, d: Snapshot): string {
   </div>`;
 }
 
+/**
+ * The planned budget next to the cost, the total of the priced items under the project. Shown once any
+ * item has a price. The difference says whether the cost is over or under the plan.
+ */
+function costLines(project: Project, d: Snapshot): string {
+  const items = projectItems(project, d);
+  if (!items.some((item) => item.priceOre !== undefined)) return '';
+  const costOre = calc.itemsTotalOre(items);
+  const gap = project.budgetOre - costOre;
+  return `<div class="split small">
+      <span>${esc(t('projects.plannedBudget'))} ${esc(formatKr(project.budgetOre))}</span>
+      <span>${esc(t('projects.cost'))} ${esc(formatKr(costOre))}</span>
+    </div>
+    <div class="small ${gap < 0 ? 'tone-alert' : 'muted'}">${esc(t(gap < 0 ? 'projects.overPlan' : 'projects.underPlan', { amount: formatKr(Math.abs(gap)) }))}</div>`;
+}
+
 function projectCard(project: Project, d: Snapshot): string {
   const percent = calc.shareOf(project.spentOre, project.budgetOre);
   const tone: Tone = project.spentOre > project.budgetOre ? 'alert' : project.status === 'done' ? 'ok' : 'money';
@@ -157,6 +195,7 @@ function projectCard(project: Project, d: Snapshot): string {
         <span>${esc(t('projects.spent'))} ${esc(formatKr(project.spentOre))}</span>
         <span>${esc(t('projects.left'))} ${esc(formatKr(project.budgetOre - project.spentOre))}</span>
       </div>
+      ${costLines(project, d)}
       <div class="sub-head">
         <h4 class="sub-title">${esc(t('projects.goals'))}</h4>
         ${addButton('projectGoals', 'projects.addGoal', { preset: ['projectId', project.id], small: true })}

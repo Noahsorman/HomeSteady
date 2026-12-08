@@ -837,3 +837,36 @@
   font: inherit;
   font-size: 0.75rem;
 }
+
+/* Price on a list item, between the name and the link. */
+.item-price {
+  white-space: nowrap;
+}
+
+/* Month figures against a typical month: green higher income or result, yellow lower, red higher costs. */
+.tone-good {
+  color: #1f9d55;
+}
+
+.tone-good-strong {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.tone-warn {
+  color: #c99a06;
+}
+
+.tone-warn-strong {
+  color: #a87d00;
+  font-weight: 700;
+}
+
+.tone-bad {
+  color: var(--alert);
+}
+
+.tone-bad-strong {
+  color: var(--alert);
+  font-weight: 700;
+}

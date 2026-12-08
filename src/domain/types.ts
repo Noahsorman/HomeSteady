@@ -217,6 +217,8 @@ export interface ShoppingList {
   goalId?: string;
 }
 
+export type ItemKind = 'material' | 'service';
+
 export interface ShoppingItem {
   id: string;
   listId: string;
@@ -224,11 +226,15 @@ export interface ShoppingItem {
   bought: boolean;
   /** Optional link to where the item can be bought. http or https only. */
   url?: string;
+  /** Optional price in öre. Lists and projects add these up. */
+  priceOre?: number;
+  /** Whether the price is for a material or a service. Left out when not set. */
+  kind?: ItemKind;
 }
 
-/** Key/value facts about the house, e.g. key "builtYear", value "1968". */
+/** A fact about the house, e.g. title "Built" and description "1968". Descriptions allow **bold**. */
 export interface HouseFact {
   id: string;
-  key: string;
-  value: string;
+  title: string;
+  description?: string;
 }

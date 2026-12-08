@@ -104,6 +104,6 @@ export function seedData(): SeedData {
       { id: 'c3', listId: 'li2', name: 'Book', bought: false },
     ],
 
-    houseFacts: [{ id: 'f1', key: 'builtYear', value: '1968' }],
+    houseFacts: [{ id: 'f1', title: 'builtYear', description: 'Built in **1968**, extended 2004' }],
   };
 }

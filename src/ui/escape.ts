@@ -10,3 +10,11 @@ const ENTITIES: Record<string, string> = {
 export function esc(value: string | number): string {
   return String(value).replace(/[&<>"']/g, (char) => ENTITIES[char] ?? char);
 }
+
+/**
+ * Free text with **bold** support. Escaped first, so the only HTML that comes out is the <strong> tags.
+ * Used for descriptions only.
+ */
+export function rich(text: string): string {
+  return esc(text).replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+}

@@ -502,6 +502,12 @@ function goalTitle(d: Snapshot, goalId: string): string {
   return goal ? (project ? `${project.name} · ${goal.name}` : goal.name) : '';
 }
 
+const ITEM_KIND_OPTIONS = [
+  { value: '', text: '—' },
+  { value: 'material', label: 'kind.material' as TKey },
+  { value: 'service', label: 'kind.service' as TKey },
+];
+
 const listItems: EntityEditor = {
   titleNew: 'editor.itemNew',
   titleEdit: 'editor.itemEdit',
@@ -524,6 +530,8 @@ const listItems: EntityEditor = {
           } as FieldDef,
         ]),
     { key: 'name', label: 'f.name', kind: 'text' },
+    { key: 'price', label: 'f.price', kind: 'money' },
+    { key: 'kind', label: 'f.kind', kind: 'select', options: ITEM_KIND_OPTIONS },
     { key: 'url', label: 'f.link', kind: 'text' },
     { key: 'bought', label: 'f.bought', kind: 'check' },
   ],
@@ -532,6 +540,8 @@ const listItems: EntityEditor = {
     return {
       listId: item?.listId ?? '',
       name: item?.name ?? '',
+      price: oreToText(item?.priceOre),
+      kind: item?.kind ?? '',
       url: item?.url ?? '',
       bought: item?.bought ? 'on' : '',
     };
@@ -541,6 +551,14 @@ const listItems: EntityEditor = {
     if (name === '') return 'editor.errName';
     const url = normaliseUrl(values.url);
     if (url === null) return 'editor.errUrl';
+    // A price is optional; left empty it isn't counted.
+    let priceOre: number | undefined;
+    if (hasText(values.price)) {
+      const parsed = parseOre(values.price);
+      if (parsed === null) return 'editor.errAmount';
+      priceOre = parsed;
+    }
+    const kind = values.kind === 'material' || values.kind === 'service' ? values.kind : undefined;
 
     // Added from a milestone: use its hidden list, made the first time an item is added.
     let listId = values.listId ?? '';
@@ -563,6 +581,8 @@ const listItems: EntityEditor = {
       name,
       bought: values.bought === 'on',
       ...(url !== undefined ? { url } : {}),
+      ...(priceOre !== undefined ? { priceOre } : {}),
+      ...(kind !== undefined ? { kind } : {}),
     };
     await saveRecord('listItems', record);
     return null;
@@ -748,19 +768,18 @@ const houseFacts: EntityEditor = {
   titleNew: 'editor.factNew',
   titleEdit: 'editor.factEdit',
   fields: (): FieldDef[] => [
-    { key: 'key', label: 'f.factName', kind: 'text' },
-    { key: 'value', label: 'f.value', kind: 'text' },
+    { key: 'title', label: 'f.name', kind: 'text' },
+    { key: 'description', label: 'f.description', kind: 'longtext' },
   ],
   initial: (d, id) => {
     const fact = d.houseFacts.find((item) => item.id === id);
-    return { key: fact?.key ?? '', value: fact?.value ?? '' };
+    return { title: fact?.title ?? '', description: fact?.description ?? '' };
   },
   save: async (id, values) => {
-    const key = (values.key ?? '').trim();
-    if (key === '') return 'editor.errName';
-    const value = (values.value ?? '').trim();
-    if (value === '') return 'editor.errValue';
-    const record: HouseFact = { id: id ?? newId(), key, value };
+    const title = (values.title ?? '').trim();
+    if (title === '') return 'editor.errName';
+    const description = (values.description ?? '').trim();
+    const record: HouseFact = { id: id ?? newId(), title, ...(description ? { description } : {}) };
     await saveRecord('houseFacts', record);
     return null;
   },

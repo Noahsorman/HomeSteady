@@ -21,6 +21,47 @@ const FREQUENCY_KEYS: Record<Frequency, TKey> = {
   yearly: 'freq.yearly',
 };
 
+/**
+ * How a month figure compares with a typical month. Within 5 % is left plain. Beyond that it's coloured,
+ * and bold beyond 20 %. Income and result: above normal is green, below is yellow (a negative result is red).
+ * Costs: above normal is red, below is yellow.
+ */
+function figureTone(value: number, normal: number, kind: 'income' | 'costs' | 'result'): string {
+  if (normal === 0) return '';
+  const diff = (value - normal) / Math.abs(normal);
+  if (Math.abs(diff) <= 0.05) return '';
+  const strong = Math.abs(diff) > 0.2 ? '-strong' : '';
+  if (kind === 'costs') return diff > 0 ? `tone-bad${strong}` : `tone-warn${strong}`;
+  if (kind === 'result' && value < 0) return `tone-bad${strong}`;
+  return diff > 0 ? `tone-good${strong}` : `tone-warn${strong}`;
+}
+
+/**
+ * The month at a glance. Costs are what's due this month, so a quarterly or yearly item shows up in its month.
+ * Each figure is coloured against a typical month: the median of the costs due over the next twelve months.
+ */
+function monthCard(d: Snapshot): string {
+  const dueOre = calc.dueCostsNext12Ore(d.payments, calc.todayIso());
+  const incomeOre = calc.netMonthlyIncomeOre(d.income);
+  const costsOre = dueOre[0] ?? 0;
+  const typicalCostsOre = calc.median(dueOre);
+  const resultOre = incomeOre - costsOre;
+  const typicalResultOre = incomeOre - typicalCostsOre;
+  const savingsOre = calc.monthlySavingsOre(d.savings);
+  const afterSavingsOre = resultOre - savingsOre;
+  const typicalAfterSavingsOre = typicalResultOre - savingsOre;
+  const stat = (label: string, ore: number, tone: string): string =>
+    `<div><div class="stat-label">${esc(label)}</div><div class="stat-value ${tone}">${esc(formatKr(ore))}</div></div>`;
+  return card(`
+    <div class="grid-2">
+      ${stat(t('money.netIncome'), incomeOre, figureTone(incomeOre, incomeOre, 'income'))}
+      ${stat(t('money.costs'), costsOre, figureTone(costsOre, typicalCostsOre, 'costs'))}
+      ${stat(t('money.result'), resultOre, figureTone(resultOre, typicalResultOre, 'result'))}
+      ${stat(t('money.resultAfterSavings'), afterSavingsOre, figureTone(afterSavingsOre, typicalAfterSavingsOre, 'result'))}
+    </div>
+  `);
+}
+
 function overview(d: Snapshot): string {
   // Net worth is left out for now: the app covers the household budget only. Kept here to bring it back.
   // const netWorth = calc.netWorthOre(d.savings, d.assets, d.loans);
@@ -261,6 +302,7 @@ function forecastList(d: Snapshot): string {
 export function renderMoney(): string {
   const d = data();
   return [
+    monthCard(d),
     overview(d),
     section(t('money.safetyMargin'), marginRow(d)),
     debtProgress(d),

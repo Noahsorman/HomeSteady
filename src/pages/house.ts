@@ -1,6 +1,7 @@
 import { formatDate } from '../format.js';
 import { t, type TKey } from '../i18n/index.js';
 import { data } from '../storage/snapshot.js';
+import { esc, rich } from '../ui/escape.js';
 import { list, row, section } from '../ui/components.js';
 import { addButton, openAttrs } from '../ui/sheet.js';
 
@@ -23,14 +24,13 @@ export function renderHouse(): string {
     )
     .join('');
 
+  // Title and description only. The description can use **bold**, so it's rendered here rather than by row().
   const factRows = d.houseFacts
-    .map((fact) =>
-      row({
-        title: FACT_KEYS[fact.key] ? t(FACT_KEYS[fact.key]) : fact.key,
-        aside: fact.value,
-        attrs: openAttrs('houseFacts', fact.id),
-      }),
-    )
+    .map((fact) => {
+      const known = FACT_KEYS[fact.title];
+      const sub = fact.description ? `<div class="row-sub">${rich(fact.description)}</div>` : '';
+      return `<li class="row"${openAttrs('houseFacts', fact.id)}><div class="row-main"><div class="row-title">${esc(known ? t(known) : fact.title)}</div>${sub}</div></li>`;
+    })
     .join('');
 
   return [
