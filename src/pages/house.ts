@@ -1,9 +1,10 @@
 import { formatDate } from '../format.js';
 import * as calc from '../domain/calc.js';
+import type { Equipment } from '../domain/types.js';
 import { t, type TKey } from '../i18n/index.js';
 import { data } from '../storage/snapshot.js';
 import { esc, rich } from '../ui/escape.js';
-import { list, section } from '../ui/components.js';
+import { groupTitle, list, previewList, section } from '../ui/components.js';
 import { addButton, openAttrs } from '../ui/sheet.js';
 
 // Known house facts get a translated label; other keys are shown as they are.
@@ -15,8 +16,7 @@ export function renderHouse(): string {
   const d = data();
 
   const thisYear = Number(calc.todayIso().slice(0, 4));
-  const equipmentRows = d.equipment
-    .map((item) => {
+  const equipmentRow = (item: Equipment): string => {
       // With an installed year and a lifespan, the year to replace it is installed + lifespan.
       const replaceYear =
         item.installedYear !== undefined && item.lifespanYears !== undefined ? item.installedYear + item.lifespanYears : undefined;
@@ -26,11 +26,24 @@ export function renderHouse(): string {
           ? t(overdue ? 'house.replaceOverdue' : 'house.replaceBy', { year: replaceYear })
           : item.warrantyUntil
             ? t('house.warrantyUntil', { date: formatDate(item.warrantyUntil) })
-            : item.category;
+            : '';
       const sub = [item.brand, item.model, item.installedYear === undefined ? '' : t('house.installedIn', { year: item.installedYear })]
         .filter((part) => part !== '')
         .join(' · ');
       return `<li class="row"${openAttrs('equipment', item.id)}><div class="row-main"><div class="row-title">${esc(item.name)}</div>${sub ? `<div class="row-sub">${esc(sub)}</div>` : ''}</div><div class="row-aside${overdue ? ' tone-bad-strong' : ''}">${esc(asideText)}</div></li>`;
+  };
+
+  // Grouped by category (alphabetical), with the items in each group by name. No category counts as Other.
+  const byCategory = new Map<string, Equipment[]>();
+  for (const item of d.equipment) {
+    const key = item.category.trim() || t('category.other');
+    byCategory.set(key, [...(byCategory.get(key) ?? []), item]);
+  }
+  const equipmentBody = [...byCategory.keys()]
+    .sort((a, b) => a.localeCompare(b))
+    .map((category) => {
+      const items = (byCategory.get(category) ?? []).sort((a, b) => a.name.localeCompare(b.name));
+      return groupTitle(category) + previewList(items.map(equipmentRow));
     })
     .join('');
 
@@ -44,7 +57,7 @@ export function renderHouse(): string {
     .join('');
 
   return [
-    section(t('house.equipment'), list(equipmentRows), addButton('equipment', 'house.addEquipment')),
+    section(t('house.equipment'), equipmentBody || list(''), addButton('equipment', 'house.addEquipment')),
     section(t('house.facts'), list(factRows), addButton('houseFacts', 'house.addFact')),
   ].join('');
 }

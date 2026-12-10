@@ -62,6 +62,10 @@ export async function mountApp(root: HTMLElement): Promise<void> {
       toggleDescription(target);
       return;
     }
+    if (target?.dataset.action === 'toggle-more') {
+      toggleMore(target);
+      return;
+    }
     if (target) void handleAction(target.dataset, render);
   });
 
@@ -128,6 +132,16 @@ function toggleDescription(button: HTMLElement): void {
   if (!text) return;
   const clamped = text.classList.toggle('is-clamped');
   button.textContent = (clamped ? button.dataset.more : button.dataset.less) ?? '';
+}
+
+/** Shows or hides the rows past the first few of the list just before this button. */
+function toggleMore(button: HTMLElement): void {
+  const box = button.previousElementSibling;
+  if (!box) return;
+  const showing = button.dataset.expanded !== '1';
+  for (const extra of box.querySelectorAll<HTMLElement>('[data-extra]')) extra.hidden = !showing;
+  button.dataset.expanded = showing ? '1' : '';
+  button.textContent = (showing ? button.dataset.less : button.dataset.more) ?? '';
 }
 
 async function handleAction(dataset: DOMStringMap, render: () => void): Promise<void> {

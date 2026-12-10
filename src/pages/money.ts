@@ -5,7 +5,7 @@ import type { Frequency, Loan, PaymentCategory } from '../domain/types.js';
 import type { Snapshot } from '../storage/snapshot.js';
 import { data } from '../storage/snapshot.js';
 import { esc } from '../ui/escape.js';
-import { card, list, progressBar, row, section } from '../ui/components.js';
+import { card, groupTitle, list, previewList, progressBar, row, section } from '../ui/components.js';
 import { addButton, openAttrs, openNewAttrs } from '../ui/sheet.js';
 
 const CATEGORY_KEYS: Record<PaymentCategory, TKey> = {
@@ -212,29 +212,39 @@ function loanList(d: Snapshot): string {
   );
 }
 
-// Bills, subscriptions and food. Loan payments are left out here; they're shown under their loan.
+const CATEGORY_ORDER: PaymentCategory[] = ['bill', 'subscription', 'food', 'other'];
+
+// Bills, subscriptions and food, grouped by category and sorted by price, highest first.
+// Loan payments are left out here; they're shown under their loan.
 function monthlyCostsList(d: Snapshot): string {
   const costs = d.payments.filter((payment) => payment.loanId === undefined);
-  const rows = costs.map((payment) => {
-    const parts = [
-      t(CATEGORY_KEYS[payment.category ?? 'other']),
-      t(FREQUENCY_KEYS[payment.frequency]),
-      payerLabel(payment),
-      payment.dueDay !== undefined ? t('money.dueDay', { day: payment.dueDay }) : '',
-      payment.estimated ? t('money.estimate') : '',
-    ];
-    return row({
-      title: payment.name,
-      attrs: openAttrs('payments', payment.id),
-      sub: parts.filter((part) => part !== '').join(' · '),
-      aside: formatKr(payment.amountOre),
+  const groups = CATEGORY_ORDER.map((category) => {
+    const items = costs
+      .filter((payment) => (payment.category ?? 'other') === category)
+      .sort((a, b) => b.amountOre - a.amountOre);
+    if (items.length === 0) return '';
+    const rows = items.map((payment) => {
+      const parts = [
+        t(FREQUENCY_KEYS[payment.frequency]),
+        payerLabel(payment),
+        payment.dueDay !== undefined ? t('money.dueDay', { day: payment.dueDay }) : '',
+        payment.estimated ? t('money.estimate') : '',
+      ];
+      return row({
+        title: payment.name,
+        attrs: openAttrs('payments', payment.id),
+        sub: parts.filter((part) => part !== '').join(' · '),
+        aside: formatKr(payment.amountOre),
+      });
     });
+    const subtotal = formatKr(calc.monthlyPaymentsOre(items)) + t('money.perMonth');
+    return groupTitle(t(CATEGORY_KEYS[category]), subtotal) + previewList(rows);
   });
 
-  rows.push(
-    row({ title: t('money.total'), aside: formatKr(calc.monthlyPaymentsOre(costs)) + t('money.perMonth') }),
+  return (
+    groups.join('') +
+    list(row({ title: t('money.total'), aside: formatKr(calc.monthlyPaymentsOre(costs)) + t('money.perMonth') }))
   );
-  return list(rows.join(''));
 }
 
 function incomeList(d: Snapshot): string {

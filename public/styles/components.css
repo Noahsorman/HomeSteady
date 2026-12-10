@@ -870,3 +870,24 @@
   color: var(--alert);
   font-weight: 700;
 }
+
+/* Rows past the first few of a list stay hidden until "Show more". */
+.row[hidden] {
+  display: none;
+}
+
+/* A heading above each group of rows (costs by category, equipment by category). */
+.group-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.more-toggle {
+  display: block;
+  margin: var(--space-2) auto 0;
+}

@@ -41,6 +41,22 @@ export function row({ title, sub, aside, leading = '', attrs = '' }: RowOptions)
   return `<li class="row"${attrs}>${leading}<div class="row-main"><div class="row-title">${esc(title)}</div>${sub ? `<div class="row-sub">${esc(sub)}</div>` : ''}</div>${aside ? `<div class="row-aside">${esc(aside)}</div>` : ''}</li>`;
 }
 
+/** A small heading above a group of rows, with an optional figure on the right. */
+export function groupTitle(title: string, aside = ''): string {
+  return `<h3 class="group-title"><span>${esc(title)}</span>${aside ? `<span>${esc(aside)}</span>` : ''}</h3>`;
+}
+
+/**
+ * A list that shows its first `limit` rows, and a "Show more" button for the rest. `rows` are <li> strings
+ * (from row() or hand-built). The button toggles the hidden rows in place, like the descriptions do.
+ */
+export function previewList(rows: string[], limit = 5): string {
+  if (rows.length <= limit) return list(rows.join(''));
+  const shown = rows.slice(0, limit).join('');
+  const extra = rows.slice(limit).map((item) => item.replace(/^<li/, '<li data-extra hidden')).join('');
+  return `${list(shown + extra)}<button class="link-btn more-toggle" type="button" data-action="toggle-more" data-more="${esc(t('common.showMore'))}" data-less="${esc(t('common.showLess'))}">${esc(t('common.showMore'))}</button>`;
+}
+
 export function checkCircle(): string {
   return '<span class="check" aria-hidden="true"></span>';
 }
