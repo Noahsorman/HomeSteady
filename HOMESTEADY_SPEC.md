@@ -4,6 +4,8 @@ A shared home-management app for two people, called Homesteady. It covers upkeep
 
 Status: **design agreed, Phase 1 scaffold built with dummy data. Storage and sync are next.**
 
+For what the app is for, the Lexicon (equipment) and the terms used in the app, see [HOMESTEADY_LEXICON.md](HOMESTEADY_LEXICON.md).
+
 ---
 
 ## 1. Goals

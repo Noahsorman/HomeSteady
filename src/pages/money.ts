@@ -1,4 +1,4 @@
-import { formatKr, formatMonthKey, formatNumber, formatRatio, ownerLabel, payerLabel } from '../format.js';
+import { formatKr, formatMonthKey, formatNumber, formatRatio, householdNames, ownerLabel, payerLabel } from '../format.js';
 import { t, type TKey } from '../i18n/index.js';
 import * as calc from '../domain/calc.js';
 import type { Frequency, Loan, PaymentCategory } from '../domain/types.js';
@@ -60,6 +60,41 @@ function monthCard(d: Snapshot): string {
       ${stat(t('money.resultAfterSavings'), afterSavingsOre, figureTone(afterSavingsOre, typicalAfterSavingsOre, 'result'))}
     </div>
   `);
+}
+
+/**
+ * Who pays what: the monthly average of the costs each of you pays, and for each cost your partner's share.
+ * The split follows the setting in Settings: costs, income, or a mix.
+ */
+function splitSection(d: Snapshot): string {
+  const settings = d.settings.find((item) => item.id === calc.SETTINGS_ID);
+  const split = calc.costSplit(d.payments, d.income, settings?.incomeSplitPercent ?? 0);
+  if (split.payments.length === 0) return card(`<p class="muted">${esc(t('money.whoPaysEmpty'))}</p>`);
+  const names = householdNames();
+  const shareOf = (ore: number): string => formatNumber(split.totalOre > 0 ? (ore / split.totalOre) * 100 : 0, 1);
+  const totals = `
+    <div class="split"><span>${esc(names.me)}</span><span>${esc(formatKr(split.meOre))} · ${esc(shareOf(split.meOre))} %</span></div>
+    <div class="split"><span>${esc(names.partner)}</span><span>${esc(formatKr(split.partnerOre))} · ${esc(shareOf(split.partnerOre))} %</span></div>
+    <p class="muted small">${esc(
+      t('money.splitHint', {
+        me: names.me,
+        mePercent: formatNumber(split.defaultMePercent, 0),
+        partner: names.partner,
+        partnerPercent: formatNumber(100 - split.defaultMePercent, 0),
+      }),
+    )}</p>`;
+  const perCost = [...split.payments]
+    .sort((a, b) => b.meOre + b.partnerOre - (a.meOre + a.partnerOre))
+    .map((item) =>
+      row({
+        title: item.payment.name,
+        sub: t('money.partnerPays', { name: names.partner, percent: formatNumber(100 - item.mePercent, 0) }),
+        aside: `${formatKr(item.partnerOre)}${t('money.perMonth')}`,
+        attrs: openAttrs('payments', item.payment.id),
+      }),
+    )
+    .join('');
+  return card(totals) + list(perCost);
 }
 
 function overview(d: Snapshot): string {
@@ -303,6 +338,7 @@ export function renderMoney(): string {
   const d = data();
   return [
     monthCard(d),
+    section(t('money.whoPays'), splitSection(d)),
     overview(d),
     section(t('money.safetyMargin'), marginRow(d)),
     debtProgress(d),

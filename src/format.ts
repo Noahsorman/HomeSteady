@@ -1,5 +1,7 @@
+import * as calc from './domain/calc.js';
 import type { Owner, Payment } from './domain/types.js';
 import { getLang, t, type TKey } from './i18n/index.js';
+import { data } from './storage/snapshot.js';
 
 const locale = (): string => (getLang() === 'sv' ? 'sv-SE' : 'en-GB');
 
@@ -48,14 +50,37 @@ const OWNER_KEYS: Record<Owner, TKey> = {
   shared: 'common.shared',
 };
 
-export function ownerLabel(owner: Owner): string {
-  return t(OWNER_KEYS[owner]);
+/** The two people's names as set in Settings. Falls back to "You" and "Partner" until they're set. */
+export function householdNames(): { me: string; partner: string } {
+  const settings = data().settings.find((item) => item.id === calc.SETTINGS_ID);
+  const meIsPerson1 = settings?.meIsPerson1 ?? true;
+  const first = settings?.person1Name?.trim() ?? '';
+  const second = settings?.person2Name?.trim() ?? '';
+  const mine = meIsPerson1 ? first : second;
+  const theirs = meIsPerson1 ? second : first;
+  return {
+    me: mine || t('common.you'),
+    partner: theirs || t('common.partner'),
+  };
 }
 
-/** Who pays a cost: "You", "Partner", or "Shared · you 60 %". Older costs with no owner count as shared 50/50. */
+export function ownerLabel(owner: Owner): string {
+  if (owner === 'shared') return t(OWNER_KEYS[owner]);
+  const names = householdNames();
+  return owner === 'you' ? names.me : names.partner;
+}
+
+/** Your share of a shared cost that has no percentage of its own: what the Settings split gives. */
+function defaultMePercent(): number {
+  const d = data();
+  const settings = d.settings.find((item) => item.id === calc.SETTINGS_ID);
+  return calc.costSplit(d.payments, d.income, settings?.incomeSplitPercent ?? 0).defaultMePercent;
+}
+
+/** Who pays a cost: a name, or "Shared · Anna 60 %". Shared costs without their own share follow the Settings split. */
 export function payerLabel(payment: Payment): string {
   const owner = payment.owner ?? 'shared';
   if (owner !== 'shared') return ownerLabel(owner);
-  const percent = Math.round(payment.yourSharePercent ?? 50);
-  return `${ownerLabel('shared')} · ${t('money.yourSharePart', { percent: formatNumber(percent) })}`;
+  const percent = Math.round(payment.yourSharePercent ?? defaultMePercent());
+  return `${ownerLabel('shared')} · ${t('money.yourSharePart', { name: householdNames().me, percent: formatNumber(percent) })}`;
 }

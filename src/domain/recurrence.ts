@@ -4,6 +4,7 @@ import type { TaskRecurrence } from './types.js';
 /** Every task interval, in the order the task form lists them. */
 export const TASK_RECURRENCES: TaskRecurrence[] = [
   'monthly',
+  'every2m',
   'quarterly',
   'halfYearly',
   'yearly',
@@ -17,6 +18,7 @@ export const TASK_RECURRENCES: TaskRecurrence[] = [
 
 export const RECURRENCE_LABELS: Record<TaskRecurrence, TKey> = {
   monthly: 'freq.monthly',
+  every2m: 'freq.every2m',
   quarterly: 'freq.quarterly',
   halfYearly: 'freq.halfYearly',
   yearly: 'freq.yearly',

@@ -3,6 +3,7 @@ export type Frequency = 'monthly' | 'quarterly' | 'yearly';
 /** How often an upkeep task repeats. Longer than payments: some things are done every 10 years. */
 export type TaskRecurrence =
   | 'monthly'
+  | 'every2m'
   | 'quarterly'
   | 'halfYearly'
   | 'yearly'
@@ -46,6 +47,16 @@ export interface Settings {
   safetyMarginOre?: number;
   /** How much is in the safety margin now, entered by hand. */
   safetyHaveOre?: number;
+  /** The two people's names. Left out means "You" and "Partner" are shown. */
+  person1Name?: string;
+  person2Name?: string;
+  /** True when you are person 1. Left out means you are person 1. */
+  meIsPerson1?: boolean;
+  /**
+   * How shared costs are split, 0–100. 0 = by share of the costs, 100 = by share of the income, in between
+   * = a mix of both. Left out means 0. A shared cost with its own percentage ignores this.
+   */
+  incomeSplitPercent?: number;
 }
 
 export interface Asset {
@@ -173,6 +184,10 @@ export interface Equipment {
   model: string;
   /** YYYY-MM-DD */
   warrantyUntil?: string;
+  /** The year it was installed or bought. */
+  installedYear?: number;
+  /** How many years it's expected to last. With installedYear, it gives the year to replace it. */
+  lifespanYears?: number;
 }
 
 export type ProjectStatus = 'planned' | 'inProgress' | 'done';

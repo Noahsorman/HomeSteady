@@ -171,6 +171,47 @@ const safetyMargin: EntityEditor = {
   remove: async () => {},
 };
 
+const household: EntityEditor = {
+  titleNew: 'editor.householdTitle',
+  titleEdit: 'editor.householdTitle',
+  fields: (): FieldDef[] => [
+    { key: 'person1', label: 'f.person1', kind: 'text' },
+    { key: 'person2', label: 'f.person2', kind: 'text' },
+    { key: 'me1', label: 'f.isPerson1', kind: 'check' },
+    { key: 'split', label: 'f.incomeSplit', kind: 'number' },
+  ],
+  initial: (d) => {
+    const settings = d.settings.find((item) => item.id === SETTINGS_ID);
+    return {
+      person1: settings?.person1Name ?? '',
+      person2: settings?.person2Name ?? '',
+      me1: (settings?.meIsPerson1 ?? true) ? 'on' : '',
+      split: String(settings?.incomeSplitPercent ?? 0),
+    };
+  },
+  save: async (_id, values) => {
+    const split = parseDecimal(values.split ?? '0');
+    if (split === null || split < 0 || split > 100) return 'editor.errShare';
+    const person1 = (values.person1 ?? '').trim();
+    const person2 = (values.person2 ?? '').trim();
+    const current = data().settings.find((item) => item.id === SETTINGS_ID);
+    const { person1Name: _p1, person2Name: _p2, meIsPerson1: _me, incomeSplitPercent: _split, ...rest } = current ?? {
+      id: SETTINGS_ID,
+    };
+    const record: Settings = {
+      ...rest,
+      id: SETTINGS_ID,
+      ...(person1 !== '' ? { person1Name: person1 } : {}),
+      ...(person2 !== '' ? { person2Name: person2 } : {}),
+      meIsPerson1: values.me1 === 'on',
+      incomeSplitPercent: split,
+    };
+    await saveRecord('settings', record);
+    return null;
+  },
+  remove: async () => {},
+};
+
 const payments: EntityEditor = {
   titleNew: 'editor.paymentNew',
   titleEdit: 'editor.paymentEdit',
@@ -198,7 +239,8 @@ const payments: EntityEditor = {
       loanId: payment?.loanId ?? '',
       category: payment?.category ?? 'bill',
       owner: payment?.owner ?? 'shared',
-      yourShare: String(payment?.yourSharePercent ?? 50),
+      // Empty means the share follows the split in Settings.
+      yourShare: payment?.yourSharePercent === undefined ? '' : String(payment.yourSharePercent),
       amount: oreToText(payment?.amountOre),
       frequency: payment?.frequency ?? 'monthly',
       dueDay: payment?.dueDay === undefined ? '' : String(payment.dueDay),
@@ -232,8 +274,8 @@ const payments: EntityEditor = {
     // Shared costs need your share of them, as a percentage. Your own or the partner's are all yours or none.
     const owner = OWNERS.includes(values.owner as Owner) ? (values.owner as Owner) : 'shared';
     let yourSharePercent: number | undefined;
-    if (owner === 'shared') {
-      yourSharePercent = hasText(values.yourShare) ? (parseDecimal(values.yourShare) ?? -1) : 50;
+    if (owner === 'shared' && hasText(values.yourShare)) {
+      yourSharePercent = parseDecimal(values.yourShare) ?? -1;
       if (yourSharePercent < 0 || yourSharePercent > 100) return 'editor.errShare';
     }
 
@@ -726,6 +768,8 @@ const equipment: EntityEditor = {
     { key: 'brand', label: 'f.brand', kind: 'text' },
     { key: 'model', label: 'f.model', kind: 'text' },
     { key: 'warranty', label: 'f.warranty', kind: 'date' },
+    { key: 'installed', label: 'f.installed', kind: 'number' },
+    { key: 'lifespan', label: 'f.lifespan', kind: 'number' },
   ],
   initial: (d, id) => {
     const item = d.equipment.find((entry) => entry.id === id);
@@ -735,6 +779,8 @@ const equipment: EntityEditor = {
       brand: item?.brand ?? '',
       model: item?.model ?? '',
       warranty: item?.warrantyUntil ?? '',
+      installed: item?.installedYear === undefined ? '' : String(item.installedYear),
+      lifespan: item?.lifespanYears === undefined ? '' : String(item.lifespanYears),
     };
   },
   save: async (id, values) => {
@@ -743,6 +789,19 @@ const equipment: EntityEditor = {
     const category = (values.category ?? '').trim();
     if (category === '') return 'editor.errCategory';
     if (hasText(values.warranty) && !ISO_DATE.test(values.warranty ?? '')) return 'editor.errDate';
+    // Both are optional. A lifespan only means something with a year to count from, but it's kept either way.
+    let installedYear: number | undefined;
+    if (hasText(values.installed)) {
+      const parsed = parseDecimal(values.installed);
+      if (parsed === null || !Number.isInteger(parsed) || parsed < 1900 || parsed > 2100) return 'editor.errYear';
+      installedYear = parsed;
+    }
+    let lifespanYears: number | undefined;
+    if (hasText(values.lifespan)) {
+      const parsed = parseDecimal(values.lifespan);
+      if (parsed === null || !Number.isInteger(parsed) || parsed < 1 || parsed > 200) return 'editor.errLifespan';
+      lifespanYears = parsed;
+    }
 
     const record: Equipment = {
       id: id ?? newId(),
@@ -751,6 +810,8 @@ const equipment: EntityEditor = {
       brand: (values.brand ?? '').trim(),
       model: (values.model ?? '').trim(),
       ...(hasText(values.warranty) ? { warrantyUntil: values.warranty } : {}),
+      ...(installedYear !== undefined ? { installedYear } : {}),
+      ...(lifespanYears !== undefined ? { lifespanYears } : {}),
     };
     await saveRecord('equipment', record);
     return null;
@@ -816,6 +877,7 @@ export const EDITORS = {
   houseFacts,
   savings,
   safetyMargin,
+  household,
   payments,
   income,
   loans,

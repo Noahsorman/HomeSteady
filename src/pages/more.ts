@@ -3,6 +3,8 @@ import { getLang, t, type Lang, type TKey } from '../i18n/index.js';
 import { data } from '../storage/snapshot.js';
 import { esc } from '../ui/escape.js';
 import { card, list, row, section } from '../ui/components.js';
+import { openNewAttrs } from '../ui/sheet.js';
+import { householdNames } from '../format.js';
 
 // Message shown after an export or import, set by app.ts
 let status: { key: TKey; vars: Record<string, string | number> } | undefined;
@@ -39,7 +41,11 @@ export function renderMore(): string {
     section(t('more.theme'), list(row({ title: t('more.themeDark') }))),
     list(
       [
-        row({ title: t('more.household'), aside: t('more.comingSoon') }),
+        row({
+          title: t('more.household'),
+          sub: `${householdNames().me} · ${householdNames().partner}`,
+          attrs: openNewAttrs('household'),
+        }),
         row({ title: t('more.notifications'), aside: t('more.comingSoon') }),
       ].join(''),
     ),

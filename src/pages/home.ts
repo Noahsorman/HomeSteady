@@ -60,7 +60,9 @@ export function billsDialog(d: Snapshot, offset: 0 | 1): string {
   const monthIdx = todayIdx + offset;
   const due = calc.paymentsDueInMonth(d.payments, monthIdx, todayIdx);
   const total = due.reduce((sum, payment) => sum + payment.amountOre, 0);
-  const yours = due.reduce((sum, payment) => sum + calc.yourPartOre(payment), 0);
+  const settings = d.settings.find((item) => item.id === calc.SETTINGS_ID);
+  const defaultMePercent = calc.costSplit(d.payments, d.income, settings?.incomeSplitPercent ?? 0).defaultMePercent;
+  const yours = due.reduce((sum, payment) => sum + calc.yourPartOre(payment, defaultMePercent), 0);
   const month = formatMonthKey(calc.monthKey(monthIdx));
 
   const toggle = ([0, 1] as const)

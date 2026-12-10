@@ -4,6 +4,7 @@ import type {
   Income,
   Loan,
   MaintenanceTask,
+  Owner,
   Payment,
   Project,
   Savings,
@@ -174,6 +175,7 @@ export type RepeatingRecurrence = Exclude<TaskRecurrence, 'once'>;
 /** Months between two occurrences of a repeating task. Payment frequencies fit in here too. */
 export const RECURRENCE_MONTHS: Record<RepeatingRecurrence, number> = {
   monthly: 1,
+  every2m: 2,
   quarterly: 3,
   halfYearly: 6,
   yearly: 12,
@@ -343,17 +345,18 @@ export function paymentsDueInMonth(payments: Payment[], monthIdx: number, startI
 }
 
 /**
- * The part of a cost that's yours. Your own costs are all yours, the partner's are none, and a shared
- * cost is split by yourSharePercent (50 % when not set). Older costs without an owner count as shared.
+ * The part of a cost that's yours. Your own costs are all yours, the partner's are none, and a shared cost is
+ * split by its own yourSharePercent, or by defaultMePercent (from costSplit) when it has none.
+ * Older costs without an owner count as shared.
  */
-export function yourPartOre(payment: Payment): number {
+export function yourPartOre(payment: Payment, defaultMePercent: number): number {
   switch (payment.owner) {
     case 'you':
       return payment.amountOre;
     case 'partner':
       return 0;
     default:
-      return Math.round((payment.amountOre * clampPercent(payment.yourSharePercent ?? 50)) / 100);
+      return Math.round((payment.amountOre * clampPercent(payment.yourSharePercent ?? defaultMePercent)) / 100);
   }
 }
 
@@ -470,4 +473,62 @@ export function median(values: number[]): number {
 /** What's due in each of the next twelve months, starting with this one. Quarterly and yearly items land in their month. */
 export function dueCostsNext12Ore(payments: Payment[], todayIso: string): number[] {
   return forecastMonths({ payments, todayIso, months: 12 }).map((month) => month.scheduledOre);
+}
+
+export interface PaymentSplit {
+  payment: Payment;
+  /** Your share of this cost, 0–100 %. The partner pays the rest. */
+  mePercent: number;
+  /** Monthly average, in öre, that you pay. */
+  meOre: number;
+  /** Monthly average, in öre, that your partner pays. */
+  partnerOre: number;
+}
+
+export interface CostSplit {
+  /** Monthly average of all costs, in öre. */
+  totalOre: number;
+  meOre: number;
+  partnerOre: number;
+  /** The share used for shared costs without their own percentage, 0–100 %. */
+  defaultMePercent: number;
+  payments: PaymentSplit[];
+}
+
+/**
+ * Splits the monthly average of every cost between you and your partner.
+ * A cost owned by one person goes fully to that person. A shared cost uses its own percentage if one is set,
+ * otherwise the default: your share of the costs and your share of the income, mixed by incomeWeightPercent
+ * (0 = costs only, 100 = income only). Shared incomes count half each. With no costs or incomes to go by, 50 %.
+ */
+export function costSplit(payments: Payment[], incomes: Income[], incomeWeightPercent: number): CostSplit {
+  const monthly = (payment: Payment): number => toMonthlyOre(payment.amountOre, payment.frequency);
+  const ownerOf = (owner: Owner | undefined): Owner => owner ?? 'shared';
+  const costsOf = (owner: Owner): number => sum(payments.filter((p) => ownerOf(p.owner) === owner).map(monthly));
+  const meCosts = costsOf('you');
+  const partnerCosts = costsOf('partner');
+  const costShare = meCosts + partnerCosts > 0 ? (meCosts / (meCosts + partnerCosts)) * 100 : 50;
+
+  const incomeOf = (owner: Owner): number => {
+    const monthlyNet = (income: Income): number => toMonthlyOre(income.netOre, income.frequency);
+    return sum(incomes.map((income) => (ownerOf(income.owner) === owner ? monthlyNet(income) : 0)));
+  };
+  const incomeTotal = sum(incomes.map((income) => toMonthlyOre(income.netOre, income.frequency)));
+  const meIncome = incomeOf('you') + incomeOf('shared') / 2;
+  const incomeShare = incomeTotal > 0 ? (meIncome / incomeTotal) * 100 : 50;
+
+  const weight = clampPercent(incomeWeightPercent) / 100;
+  const defaultMePercent = (1 - weight) * costShare + weight * incomeShare;
+
+  const split: PaymentSplit[] = payments.map((payment) => {
+    const amount = monthly(payment);
+    const owner = ownerOf(payment.owner);
+    const mePercent =
+      owner === 'you' ? 100 : owner === 'partner' ? 0 : clampPercent(payment.yourSharePercent ?? defaultMePercent);
+    const meOre = Math.round((amount * mePercent) / 100);
+    return { payment, mePercent, meOre, partnerOre: amount - meOre };
+  });
+  const meOre = sum(split.map((item) => item.meOre));
+  const totalOre = sum(payments.map(monthly));
+  return { totalOre, meOre, partnerOre: totalOre - meOre, defaultMePercent, payments: split };
 }
