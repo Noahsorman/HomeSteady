@@ -83,36 +83,7 @@ function splitSection(d: Snapshot): string {
         partnerPercent: formatNumber(100 - split.defaultMePercent, 0),
       }),
     )}</p>`;
-  const perCost = [...split.payments]
-    .sort((a, b) => b.meOre + b.partnerOre - (a.meOre + a.partnerOre))
-    .map((item) =>
-      row({
-        title: item.payment.name,
-        sub: t('money.partnerPays', { name: names.partner, percent: formatNumber(100 - item.mePercent, 0) }),
-        aside: `${formatKr(item.partnerOre)}${t('money.perMonth')}`,
-        attrs: openAttrs('payments', item.payment.id),
-      }),
-    )
-    .join('');
-  return card(totals) + list(perCost);
-}
-
-function overview(d: Snapshot): string {
-  // Net worth is left out for now: the app covers the household budget only. Kept here to bring it back.
-  // const netWorth = calc.netWorthOre(d.savings, d.assets, d.loans);
-  // const savingsOre = d.savings.reduce((total, pot) => total + pot.balanceOre, 0);
-  // const assetsOre = d.assets.reduce((total, asset) => total + asset.valueOre, 0);
-  // const parts = t('money.netWorthParts', {
-  //   savings: formatKr(savingsOre),
-  //   assets: formatKr(assetsOre),
-  //   loans: formatKr(calc.totalDebtOre(d.loans)),
-  // });
-  //   <div class="stat-label">${esc(t('money.netWorth'))}</div>
-  //   <div class="stat-value">${esc(formatKr(netWorth))}</div>
-  //   <div class="muted small">${esc(parts)}</div>
-  return card(`
-    <div class="stat-label">${esc(t('money.monthlyOutgoings'))}</div>
-    <div class="stat-value">${esc(formatKr(calc.monthlyPaymentsOre(d.payments)))}${esc(t('money.perMonth'))}</div>`);
+  return card(totals);
 }
 
 /**
@@ -338,8 +309,8 @@ export function renderMoney(): string {
   const d = data();
   return [
     monthCard(d),
+    section(t('money.monthlyCosts'), monthlyCostsList(d), addButton('payments', 'money.addPayment')),
     section(t('money.whoPays'), splitSection(d)),
-    overview(d),
     section(t('money.safetyMargin'), marginRow(d)),
     debtProgress(d),
     ratios(d),
@@ -347,7 +318,6 @@ export function renderMoney(): string {
     // Left out with net worth for now:
     // section(t('money.assets'), assetList(d), addButton('assets', 'money.addAsset')),
     section(t('money.loans'), loanList(d), addButton('loans', 'money.addLoan')),
-    section(t('money.monthlyCosts'), monthlyCostsList(d), addButton('payments', 'money.addPayment')),
     section(t('money.income'), incomeList(d), addButton('income', 'money.addIncome')),
     section(t('money.savings'), potsList(d), addButton('savings', 'money.addPot')),
   ].join('');
