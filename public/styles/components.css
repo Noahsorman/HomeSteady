@@ -882,10 +882,25 @@
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-3);
-  margin: var(--space-4) 0 var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding-bottom: var(--space-1);
+  border-bottom: 2px solid var(--group-accent, hsl(210 60% 60% / 0.5));
   font-size: 0.95rem;
   font-weight: 600;
 }
+
+/* The list right under a heading sits close to it. */
+.group-title + .card {
+  margin-top: var(--space-2);
+}
+
+/* Six subtle accents, so neighbouring groups are easy to tell apart. */
+.group-title.accent-0 { --group-accent: hsl(210 60% 60% / 0.55); }
+.group-title.accent-1 { --group-accent: hsl(150 45% 50% / 0.55); }
+.group-title.accent-2 { --group-accent: hsl(35 75% 58% / 0.55); }
+.group-title.accent-3 { --group-accent: hsl(275 45% 65% / 0.55); }
+.group-title.accent-4 { --group-accent: hsl(355 55% 65% / 0.55); }
+.group-title.accent-5 { --group-accent: hsl(180 45% 50% / 0.55); }
 
 .more-toggle {
   display: block;

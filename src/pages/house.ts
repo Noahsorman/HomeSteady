@@ -41,9 +41,9 @@ export function renderHouse(): string {
   }
   const equipmentBody = [...byCategory.keys()]
     .sort((a, b) => a.localeCompare(b))
-    .map((category) => {
+    .map((category, index) => {
       const items = (byCategory.get(category) ?? []).sort((a, b) => a.name.localeCompare(b.name));
-      return groupTitle(category) + previewList(items.map(equipmentRow));
+      return groupTitle(category, '', index) + previewList(items.map(equipmentRow));
     })
     .join('');
 

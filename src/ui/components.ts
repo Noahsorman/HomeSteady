@@ -41,9 +41,12 @@ export function row({ title, sub, aside, leading = '', attrs = '' }: RowOptions)
   return `<li class="row"${attrs}>${leading}<div class="row-main"><div class="row-title">${esc(title)}</div>${sub ? `<div class="row-sub">${esc(sub)}</div>` : ''}</div>${aside ? `<div class="row-aside">${esc(aside)}</div>` : ''}</li>`;
 }
 
-/** A small heading above a group of rows, with an optional figure on the right. */
-export function groupTitle(title: string, aside = ''): string {
-  return `<h3 class="group-title"><span>${esc(title)}</span>${aside ? `<span>${esc(aside)}</span>` : ''}</h3>`;
+/**
+ * A small heading above a group of rows, with an optional figure on the right. Each group gets one of six
+ * subtle accent colours (by `accent`, cycling), shown as a thin line under the heading.
+ */
+export function groupTitle(title: string, aside = '', accent = 0): string {
+  return `<h3 class="group-title accent-${accent % 6}"><span>${esc(title)}</span>${aside ? `<span>${esc(aside)}</span>` : ''}</h3>`;
 }
 
 /**

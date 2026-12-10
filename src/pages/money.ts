@@ -218,7 +218,7 @@ const CATEGORY_ORDER: PaymentCategory[] = ['bill', 'subscription', 'food', 'othe
 // Loan payments are left out here; they're shown under their loan.
 function monthlyCostsList(d: Snapshot): string {
   const costs = d.payments.filter((payment) => payment.loanId === undefined);
-  const groups = CATEGORY_ORDER.map((category) => {
+  const groups = CATEGORY_ORDER.map((category, index) => {
     const items = costs
       .filter((payment) => (payment.category ?? 'other') === category)
       .sort((a, b) => b.amountOre - a.amountOre);
@@ -238,7 +238,7 @@ function monthlyCostsList(d: Snapshot): string {
       });
     });
     const subtotal = formatKr(calc.monthlyPaymentsOre(items)) + t('money.perMonth');
-    return groupTitle(t(CATEGORY_KEYS[category]), subtotal) + previewList(rows);
+    return groupTitle(t(CATEGORY_KEYS[category]), subtotal, index) + previewList(rows);
   });
 
   return (
