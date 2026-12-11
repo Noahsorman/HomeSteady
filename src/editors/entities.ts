@@ -217,12 +217,6 @@ const payments: EntityEditor = {
   titleEdit: 'editor.paymentEdit',
   fields: (d): FieldDef[] => [
     { key: 'name', label: 'f.name', kind: 'text' },
-    {
-      key: 'loanId',
-      label: 'f.loan',
-      kind: 'select',
-      options: [{ value: '', label: 'f.noLoan' }, ...d.loans.map((loan) => ({ value: loan.id, text: loan.name }))],
-    },
     { key: 'category', label: 'f.category', kind: 'select', options: CATEGORY_OPTIONS },
     { key: 'owner', label: 'f.owner', kind: 'select', options: OWNER_OPTIONS },
     { key: 'yourShare', label: 'f.yourShare', kind: 'number' },
@@ -236,7 +230,6 @@ const payments: EntityEditor = {
     const payment = d.payments.find((item) => item.id === id);
     return {
       name: payment?.name ?? '',
-      loanId: payment?.loanId ?? '',
       category: payment?.category ?? 'bill',
       owner: payment?.owner ?? 'shared',
       // Empty means the share follows the split in Settings.
@@ -289,7 +282,6 @@ const payments: EntityEditor = {
       ...(yourSharePercent !== undefined ? { yourSharePercent } : {}),
       ...(dueDay !== undefined ? { dueDay } : {}),
       ...(nextDueDate !== undefined ? { nextDueDate } : {}),
-      ...(values.loanId ? { loanId: values.loanId } : {}),
       ...(values.estimated === 'on' ? { estimated: true } : {}),
     };
     await saveRecord('payments', record);
@@ -392,11 +384,7 @@ const loans: EntityEditor = {
     await saveRecord('loans', record);
     return null;
   },
-  // Payments linked to a loan go with it, so no payment is left pointing at nothing.
   remove: async (id) => {
-    for (const payment of data().payments) {
-      if (payment.loanId === id) await deleteRecord('payments', payment.id);
-    }
     await deleteRecord('loans', id);
   },
 };

@@ -79,6 +79,7 @@ export const en = {
   'money.monthlyCosts': 'Monthly costs',
   'money.monthlyOutgoings': 'Monthly outgoings',
   'money.total': 'Total per month',
+  'money.loansTotal': 'Total loans per month',
   'money.estimate': 'Estimate',
   'money.forecast': 'Forecast (next 24 months)',
   'money.yourSharePart': '{name} {percent} %',

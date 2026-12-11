@@ -48,8 +48,8 @@ export function seedData(): SeedData {
     ],
 
     payments: [
-      { id: 'p1', name: 'Mortgage payment', amountOre: kr(12_400), frequency: 'monthly', dueDay: 25, loanId: 'l1' },
-      { id: 'p2', name: 'Car loan payment', amountOre: kr(3_150), frequency: 'monthly', dueDay: 5, loanId: 'l2' },
+      { id: 'p1', name: 'Mortgage payment', amountOre: kr(12_400), frequency: 'monthly', dueDay: 25 },
+      { id: 'p2', name: 'Car loan payment', amountOre: kr(3_150), frequency: 'monthly', dueDay: 5 },
       { id: 'p3', name: 'Electricity', amountOre: kr(1_725), frequency: 'monthly', dueDay: 12, category: 'bill' },
       { id: 'p4', name: 'Water', amountOre: kr(450), frequency: 'quarterly', nextDueDate: inDays(35), category: 'bill' },
       { id: 'p5', name: 'Home insurance', amountOre: kr(3_720), frequency: 'yearly', nextDueDate: inDays(60), category: 'bill' },

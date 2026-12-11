@@ -15,19 +15,6 @@ export function data(): Snapshot {
 }
 
 /**
- * A monthly payment on a loan with an amortization is worked out from the loan (interest on the current
- * balance plus the repayment), not typed in. Done here so every screen sees the same amount.
- */
-function withLoanPayments(loaded: Snapshot): Snapshot['payments'] {
-  return loaded.payments.map((payment) => {
-    if (payment.loanId === undefined || payment.frequency !== 'monthly') return payment;
-    const loan = loaded.loans.find((item) => item.id === payment.loanId);
-    if (loan === undefined || loan.amortizationOre === undefined || loan.amortizationOre <= 0) return payment;
-    return { ...payment, amountOre: calc.loanMonthlyPaymentOre(loan) };
-  });
-}
-
-/**
  * House facts were key/value before. Older records are read as title/description, so nothing is lost.
  * The stored record is not rewritten; it's rewritten the next time it's saved.
  */
@@ -51,6 +38,6 @@ export async function reloadSnapshot(): Promise<void> {
     (raw[index] as Meta[]).filter((record) => !record.deleted),
   ]);
   const loaded = Object.fromEntries(entries) as unknown as Snapshot;
-  current = { ...loaded, payments: withLoanPayments(loaded), houseFacts: withFactFields(loaded.houseFacts) };
+  current = { ...loaded, houseFacts: withFactFields(loaded.houseFacts) };
   window.dispatchEvent(new Event('data-changed'));
 }

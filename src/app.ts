@@ -1,3 +1,4 @@
+import { migrateLoanLinks } from './storage/loanLinks.js';
 import { renderShell } from './components/shell.js';
 import { todayIso } from './domain/calc.js';
 import { getLang, setLang, type Lang } from './i18n/index.js';
@@ -94,6 +95,7 @@ export async function mountApp(root: HTMLElement): Promise<void> {
 
   await seedIfEmpty();
   await reloadSnapshot();
+  if (await migrateLoanLinks()) await reloadSnapshot();
   await applyMonthlyUpdate();
   window.addEventListener('hashchange', render);
   // A phone keeps the app open for days: catch the 1st of the month when it comes back into view.

@@ -41,7 +41,7 @@ function figureTone(value: number, normal: number, kind: 'income' | 'costs' | 'r
  * Each figure is coloured against a typical month: the median of the costs due over the next twelve months.
  */
 function monthCard(d: Snapshot): string {
-  const dueOre = calc.dueCostsNext12Ore(d.payments, calc.todayIso());
+  const dueOre = calc.dueCostsNext12Ore(calc.costsWithLoans(d.payments, d.loans), calc.todayIso());
   const incomeOre = calc.netMonthlyIncomeOre(d.income);
   const costsOre = dueOre[0] ?? 0;
   const typicalCostsOre = calc.median(dueOre);
@@ -68,7 +68,7 @@ function monthCard(d: Snapshot): string {
  */
 function splitSection(d: Snapshot): string {
   const settings = d.settings.find((item) => item.id === calc.SETTINGS_ID);
-  const split = calc.costSplit(d.payments, d.income, settings?.incomeSplitPercent ?? 0);
+  const split = calc.costSplit(calc.costsWithLoans(d.payments, d.loans), d.income, settings?.incomeSplitPercent ?? 0);
   if (split.payments.length === 0) return card(`<p class="muted">${esc(t('money.whoPaysEmpty'))}</p>`);
   const names = householdNames();
   const shareOf = (ore: number): string => formatNumber(split.totalOre > 0 ? (ore / split.totalOre) * 100 : 0, 1);
@@ -128,7 +128,7 @@ function ratios(d: Snapshot): string {
   const debt = calc.totalDebtOre(d.loans);
   const annualIncome = calc.grossAnnualIncomeOre(d.income);
   const dti = calc.debtToIncome(debt, annualIncome);
-  const pti = calc.paymentToIncome(calc.monthlyLoanPaymentsOre(d.payments), annualIncome / 12);
+  const pti = calc.paymentToIncome(calc.loansMonthlyOre(d.loans), annualIncome / 12);
 
   return card(`
     <div class="grid-2">
@@ -153,71 +153,41 @@ function assetList(d: Snapshot): string {
   );
 }
 
-/**
- * With a monthly amortization entered: the repayment, and how long it takes from the current balance.
- * Without one: the split of the linked monthly payment into interest and repayment.
- */
-function amortizationLines(loan: Loan, currentOre: number, monthlyOre: number): string {
-  if (loan.amortizationOre !== undefined && loan.amortizationOre > 0) {
-    const monthsLeft = Math.ceil(currentOre / loan.amortizationOre);
-    const interest = Math.round((currentOre * loan.rate) / 100 / 12);
-    if (currentOre <= 0) return '';
-    return `<div class="row-sub">${esc(t('money.amortRepays', { repaid: formatKr(loan.amortizationOre), months: monthsLeft }))}</div>
+/** The monthly repayment and this month's interest, when an amortization is set. */
+function amortizationLines(loan: Loan, currentOre: number): string {
+  if (loan.amortizationOre === undefined || loan.amortizationOre <= 0 || currentOre <= 0) return '';
+  const monthsLeft = Math.ceil(currentOre / loan.amortizationOre);
+  const interest = Math.round((currentOre * loan.rate) / 100 / 12);
+  return `<div class="row-sub">${esc(t('money.amortRepays', { repaid: formatKr(loan.amortizationOre), months: monthsLeft }))}</div>
       <div class="row-sub">${esc(t('money.interestNow', { interest: formatKr(interest) }))}</div>`;
-  }
-  return monthlyOre > 0 ? amortizationText(calc.amortization(currentOre, loan.rate, monthlyOre)) : '';
 }
 
-/** Interest and repayment of the next payment, and how long the loan runs at this payment. */
-function amortizationText(amort: calc.Amortization): string {
-  if (amort.monthsLeft === null) {
-    return `<div class="row-sub alert">${esc(t('money.amortNever'))}</div>`;
-  }
-  if (amort.monthsLeft === 0) return '';
-  const years = Math.floor(amort.monthsLeft / 12);
-  const months = amort.monthsLeft % 12;
-  return `<div class="row-sub">${esc(t('money.amortSplit', { interest: formatKr(amort.interestOre), repaid: formatKr(amort.repaidOre) }))}</div>
-    <div class="row-sub">${esc(t('money.amortLeft', { years, months, interest: formatKr(amort.interestLeftOre ?? 0) }))}</div>`;
-}
-
+/** Each loan: balance, how it's paid down, and its monthly cost (amortization plus interest). */
 function loanList(d: Snapshot): string {
-  return list(
-    d.loans
-      .map((loan) => {
-        const monthly = d.payments
-          .filter((payment) => payment.loanId === loan.id)
-          .reduce((total, payment) => total + calc.toMonthlyOre(payment.amountOre, payment.frequency), 0);
-        const current = loan.balanceOre;
-        const paid = calc.loanProgress(loan.originalOre, current);
-        const amortLines = amortizationLines(loan, current, monthly);
-        const payingLinks = d.payments
-          .filter((payment) => payment.loanId === loan.id)
-          .map(
-            (payment) =>
-              `<button class="btn small-btn" type="button" data-action="open-editor" data-entity="payments" data-id="${esc(payment.id)}">${esc(t('money.editPayment', { name: payment.name }))}</button>`,
-          )
-          .join('');
-        return `<li class="row row-stack"${openAttrs('loans', loan.id)}>
+  const rows = d.loans
+    .map((loan) => {
+      const current = loan.balanceOre;
+      const paid = calc.loanProgress(loan.originalOre, current);
+      return `<li class="row row-stack"${openAttrs('loans', loan.id)}>
           <div class="row-main">
             <div class="row-title">${esc(loan.name)}</div>
             <div class="row-sub">${esc(t('money.balance'))} ${esc(formatKr(current))} · ${esc(t('money.rate'))} ${esc(formatNumber(loan.rate, 1))} %</div>
-            ${amortLines}
+            ${amortizationLines(loan, current)}
             ${progressBar(paid, 'money')}
-            <div class="chips">${payingLinks}</div>
           </div>
-          <div class="row-aside">${esc(`${formatKr(monthly)}${t('money.perMonth')}`)}</div>
+          <div class="row-aside">${esc(`${formatKr(calc.loanMonthlyOre(loan))}${t('money.perMonth')}`)}</div>
         </li>`;
-      })
-      .join(''),
-  );
+    })
+    .join('');
+  return list(rows + row({ title: t('money.loansTotal'), aside: formatKr(calc.loansMonthlyOre(d.loans)) + t('money.perMonth') }));
 }
 
 const CATEGORY_ORDER: PaymentCategory[] = ['bill', 'subscription', 'food', 'other'];
 
 // Bills, subscriptions and food, grouped by category and sorted by price, highest first.
-// Loan payments are left out here; they're shown under their loan.
+// Loans are listed above, as their own kind of cost.
 function monthlyCostsList(d: Snapshot): string {
-  const costs = d.payments.filter((payment) => payment.loanId === undefined);
+  const costs = d.payments;
   const groups = CATEGORY_ORDER.map((category, index) => {
     const items = costs
       .filter((payment) => (payment.category ?? 'other') === category)
@@ -292,14 +262,14 @@ function potsList(d: Snapshot): string {
 
 // Heavy months over the forecast horizon, and what to set aside for yearly costs.
 function forecastList(d: Snapshot): string {
-  const months = calc.forecastMonths({ payments: d.payments, todayIso: calc.todayIso() });
+  const months = calc.forecastMonths({ payments: calc.costsWithLoans(d.payments, d.loans), todayIso: calc.todayIso() });
   const notable = months.filter((month) => month.heavy);
 
   const rows = [
     row({
       title: t('money.setAside'),
       sub: t('money.setAsideHint'),
-      aside: `${formatKr(calc.yearlySpreadOre(d.payments))}${t('money.perMonth')}`,
+      aside: `${formatKr(calc.yearlySpreadOre(calc.costsWithLoans(d.payments, d.loans)))}${t('money.perMonth')}`,
     }),
     ...notable.map((month) =>
       row({
@@ -319,6 +289,7 @@ export function renderMoney(): string {
   const d = data();
   return [
     monthCard(d),
+    section(t('money.loans'), loanList(d), addButton('loans', 'money.addLoan')),
     section(t('money.monthlyCosts'), monthlyCostsList(d), addButton('payments', 'money.addPayment')),
     section(t('money.whoPays'), splitSection(d)),
     section(t('money.safetyMargin'), marginRow(d)),
@@ -327,7 +298,6 @@ export function renderMoney(): string {
     section(t('money.forecast'), forecastList(d)),
     // Left out with net worth for now:
     // section(t('money.assets'), assetList(d), addButton('assets', 'money.addAsset')),
-    section(t('money.loans'), loanList(d), addButton('loans', 'money.addLoan')),
     section(t('money.income'), incomeList(d), addButton('income', 'money.addIncome')),
     section(t('money.savings'), potsList(d), addButton('savings', 'money.addPot')),
   ].join('');

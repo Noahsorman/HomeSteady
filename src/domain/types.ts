@@ -68,8 +68,8 @@ export interface Asset {
 export type PaymentCategory = 'bill' | 'subscription' | 'food' | 'other';
 
 /**
- * A recurring cost. Loan payments link to a loan via loanId and are shown under that loan.
- * Everything else is a monthly cost: bills, subscriptions, and food as an estimate (estimated: true).
+ * A recurring cost: bills, subscriptions, and food as an estimate (estimated: true). Loans are their own kind
+ * of cost (see Loan), so a payment is never tied to a loan.
  */
 export interface Payment {
   id: string;
@@ -80,7 +80,6 @@ export interface Payment {
   dueDay?: number;
   /** Next due date, YYYY-MM-DD. Used for quarterly and yearly items (e.g. car inspection in March). */
   nextDueDate?: string;
-  loanId?: string;
   category?: PaymentCategory;
   estimated?: boolean;
   /** Who pays. Left out on older records, which count as shared 50/50. */

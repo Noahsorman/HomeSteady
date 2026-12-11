@@ -82,6 +82,7 @@ export const sv: Record<keyof typeof en, string> = {
   'money.monthlyCosts': 'Månatliga kostnader',
   'money.monthlyOutgoings': 'Månatliga utgifter',
   'money.total': 'Totalt per månad',
+  'money.loansTotal': 'Lån totalt per månad',
   'money.estimate': 'Uppskattning',
   'money.forecast': 'Prognos (kommande 24 månader)',
   'money.yourSharePart': '{name} {percent} %',

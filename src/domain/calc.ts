@@ -112,6 +112,30 @@ export function grossAnnualIncomeOre(incomes: Income[]): number {
   return sum(incomes.map((income) => toAnnualOre(income.grossOre, income.frequency)));
 }
 
+/** What a loan costs in a month: the amortization plus this month's interest on the balance. None without an amortization. */
+export function loanMonthlyOre(loan: Loan): number {
+  if ((loan.amortizationOre ?? 0) <= 0 || loan.balanceOre <= 0) return 0;
+  return loanMonthlyPaymentOre(loan);
+}
+
+/** The loans as monthly costs, so they count alongside the recurring payments. */
+export function loanCostPayments(loans: Loan[]): Payment[] {
+  return loans
+    .filter((loan) => loanMonthlyOre(loan) > 0)
+    .map((loan) => ({
+      id: `loan-${loan.id}`,
+      name: loan.name,
+      amountOre: loanMonthlyOre(loan),
+      frequency: 'monthly' as const,
+      category: 'bill' as const,
+    }));
+}
+
+/** Every cost in the household: recurring payments plus loans. Used for totals, splits and forecasts. */
+export function costsWithLoans(payments: Payment[], loans: Loan[]): Payment[] {
+  return [...payments, ...loanCostPayments(loans)];
+}
+
 export function monthlyPaymentsOre(payments: Payment[]): number {
   return sum(payments.map((payment) => toMonthlyOre(payment.amountOre, payment.frequency)));
 }
@@ -136,12 +160,9 @@ export function itemsToBuyOre(items: ShoppingItem[]): number {
   return itemsTotalOre(items.filter((item) => !item.bought));
 }
 
-export function monthlyLoanPaymentsOre(payments: Payment[]): number {
-  return sum(
-    payments
-      .filter((payment) => payment.loanId !== undefined)
-      .map((payment) => toMonthlyOre(payment.amountOre, payment.frequency)),
-  );
+/** Total monthly cost of all loans. */
+export function loansMonthlyOre(loans: Loan[]): number {
+  return sum(loans.map(loanMonthlyOre));
 }
 
 /** Total debt ÷ gross annual income (skuldkvot). */

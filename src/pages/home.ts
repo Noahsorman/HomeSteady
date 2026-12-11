@@ -37,8 +37,8 @@ function tile({ href, label, value, caption, tone, progress }: Tile): string {
 
 /** Scheduled costs this month and next month, side by side. Tapping it opens the list of costs. */
 function billsTile(d: Snapshot): string {
-  if (d.payments.length === 0) return '';
-  const [thisMonth, nextMonth] = calc.forecastMonths({ payments: d.payments, todayIso: calc.todayIso(), months: 2 });
+  if (calc.costsWithLoans(d.payments, d.loans).length === 0) return '';
+  const [thisMonth, nextMonth] = calc.forecastMonths({ payments: calc.costsWithLoans(d.payments, d.loans), todayIso: calc.todayIso(), months: 2 });
   return `<button class="card tile tile-bills" type="button" data-action="open-bills">
     <span class="tile-label">${esc(t('home.bills'))}</span>
     <span class="bills-pair">
@@ -58,10 +58,10 @@ function billsTile(d: Snapshot): string {
 export function billsDialog(d: Snapshot, offset: 0 | 1): string {
   const todayIdx = calc.monthIndex(calc.todayIso());
   const monthIdx = todayIdx + offset;
-  const due = calc.paymentsDueInMonth(d.payments, monthIdx, todayIdx);
+  const due = calc.paymentsDueInMonth(calc.costsWithLoans(d.payments, d.loans), monthIdx, todayIdx);
   const total = due.reduce((sum, payment) => sum + payment.amountOre, 0);
   const settings = d.settings.find((item) => item.id === calc.SETTINGS_ID);
-  const defaultMePercent = calc.costSplit(d.payments, d.income, settings?.incomeSplitPercent ?? 0).defaultMePercent;
+  const defaultMePercent = calc.costSplit(calc.costsWithLoans(d.payments, d.loans), d.income, settings?.incomeSplitPercent ?? 0).defaultMePercent;
   const yours = due.reduce((sum, payment) => sum + calc.yourPartOre(payment, defaultMePercent), 0);
   const month = formatMonthKey(calc.monthKey(monthIdx));
 

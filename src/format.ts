@@ -74,7 +74,7 @@ export function ownerLabel(owner: Owner): string {
 function defaultMePercent(): number {
   const d = data();
   const settings = d.settings.find((item) => item.id === calc.SETTINGS_ID);
-  return calc.costSplit(d.payments, d.income, settings?.incomeSplitPercent ?? 0).defaultMePercent;
+  return calc.costSplit(calc.costsWithLoans(d.payments, d.loans), d.income, settings?.incomeSplitPercent ?? 0).defaultMePercent;
 }
 
 /** Who pays a cost: a name, or "Shared · Anna 60 %". Shared costs without their own share follow the Settings split. */
