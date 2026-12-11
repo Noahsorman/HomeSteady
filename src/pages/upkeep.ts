@@ -9,12 +9,21 @@ import { data } from '../storage/snapshot.js';
 import { list, row, section, taskCheck } from '../ui/components.js';
 import { addButton, openAttrs } from '../ui/sheet.js';
 
+/** The months a task applies in, e.g. "apr–okt", or "" when it runs all year. */
+function seasonLabel(task: MaintenanceTask): string {
+  if (task.fromMonth === undefined || task.toMonth === undefined) return '';
+  const format = new Intl.DateTimeFormat(getLang() === 'sv' ? 'sv-SE' : 'en-GB', { month: 'short' });
+  const name = (month: number): string => format.format(new Date(2026, month - 1, 1));
+  return `${name(task.fromMonth)}–${name(task.toMonth)}`;
+}
+
 function taskRow(task: MaintenanceTask): string {
   const attrs = openAttrs('maintenance', task.id);
+  const season = seasonLabel(task);
   return row({
     leading: taskCheck(task),
     title: task.title,
-    sub: `${dueText(calc.daysUntil(task.nextDue))} · ${task.category} · ${t(RECURRENCE_LABELS[task.recurrence])} · ${ownerLabel(task.assignee)}`,
+    sub: `${dueText(calc.daysUntil(task.nextDue))} · ${task.category} · ${t(RECURRENCE_LABELS[task.recurrence])}${season ? ` · ${season}` : ''} · ${ownerLabel(task.assignee)}`,
     attrs,
   });
 }
