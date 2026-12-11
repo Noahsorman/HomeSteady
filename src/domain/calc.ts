@@ -212,6 +212,29 @@ export function nextDueAfter(dueIso: string, recurrence: RepeatingRecurrence): s
   return addMonthsIso(dueIso, RECURRENCE_MONTHS[recurrence]);
 }
 
+/** The months a task applies in. Without both months it applies all year. */
+export interface Season {
+  fromMonth?: number;
+  toMonth?: number;
+}
+
+export function inSeason(iso: string, season: Season): boolean {
+  if (season.fromMonth === undefined || season.toMonth === undefined) return true;
+  const month = Number(iso.slice(5, 7));
+  return season.fromMonth <= season.toMonth
+    ? month >= season.fromMonth && month <= season.toMonth
+    : month >= season.fromMonth || month <= season.toMonth;
+}
+
+/** A date outside the season moves to the first day of the next season, so e.g. winter is skipped. */
+export function snapToSeason(iso: string, season: Season): string {
+  if (season.fromMonth === undefined || inSeason(iso, season)) return iso;
+  const year = Number(iso.slice(0, 4));
+  const start = (y: number): string => `${y}-${String(season.fromMonth).padStart(2, '0')}-01`;
+  const thisYear = start(year);
+  return thisYear > iso ? thisYear : start(year + 1);
+}
+
 /**
  * A recurring task can be ticked once its due date is within one interval from today, e.g. a monthly task
  * due in 3 weeks but not one due in 5 weeks. So ticking pushes it at most about two intervals ahead,

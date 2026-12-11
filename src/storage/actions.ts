@@ -25,6 +25,6 @@ export async function completeTask(taskId: string): Promise<void> {
 
   await saveRecord('maintenance', {
     ...task,
-    nextDue: calc.nextDueOnCompletion(task.nextDue, task.recurrence, today),
+    nextDue: calc.snapToSeason(calc.nextDueOnCompletion(task.nextDue, task.recurrence, today), task),
   });
 }

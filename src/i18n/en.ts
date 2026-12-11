@@ -230,6 +230,10 @@ export const en = {
   'money.editPayment': 'Edit {name}',
 
   'f.name': 'Name',
+  'f.provider': 'Provider',
+  'f.seasonFrom': 'Season from',
+  'f.seasonTo': 'Season to',
+  'f.seasonAll': 'All year',
   'f.amount': 'Amount (kr)',
   'f.balance': 'Balance (kr)',
   'f.balanceNow': 'Balance now (kr)',

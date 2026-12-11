@@ -84,7 +84,9 @@ export interface Payment {
   estimated?: boolean;
   /** Who pays. Left out on older records, which count as shared 50/50. */
   owner?: Owner;
-  /** For shared costs: the part you pay, 0–100 %. Left out means 50 %. */
+  /** Who you pay: the supplier or agency, e.g. Vattenfall. Shown under the cost. */
+  provider?: string;
+  /** For shared costs: the part you pay, 0–100 %. Left out means the Settings split. */
   yourSharePercent?: number;
 }
 
@@ -156,6 +158,12 @@ export interface MaintenanceTask {
   recurrence: TaskRecurrence;
   assignee: Owner;
   equipmentId?: string;
+  /**
+   * The months the task applies in, e.g. 4 to 10 for watering the greenhouse. Wraps the year end when
+   * fromMonth is after toMonth (11 to 3). Left out means all year.
+   */
+  fromMonth?: number;
+  toMonth?: number;
   /**
    * Older records only: the built-in "Update total balance" task opened the balance form. The total balance
    * is gone, so the monthly update removes tasks that have this.

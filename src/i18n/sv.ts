@@ -233,6 +233,10 @@ export const sv: Record<keyof typeof en, string> = {
   'money.editPayment': 'Redigera {name}',
 
   'f.name': 'Namn',
+  'f.provider': 'Leverantör',
+  'f.seasonFrom': 'Säsong från',
+  'f.seasonTo': 'Säsong till',
+  'f.seasonAll': 'Hela året',
   'f.amount': 'Belopp (kr)',
   'f.balance': 'Saldo (kr)',
   'f.balanceNow': 'Saldo nu (kr)',

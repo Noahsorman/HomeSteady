@@ -195,6 +195,7 @@ function monthlyCostsList(d: Snapshot): string {
     if (items.length === 0) return '';
     const rows = items.map((payment) => {
       const parts = [
+        payment.provider ?? '',
         t(FREQUENCY_KEYS[payment.frequency]),
         payerLabel(payment),
         payment.dueDay !== undefined ? t('money.dueDay', { day: payment.dueDay }) : '',

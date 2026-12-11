@@ -1,4 +1,4 @@
-import { isBankPot, monthOf, SETTINGS_ID, todayIso } from '../domain/calc.js';
+import { isBankPot, monthOf, SETTINGS_ID, snapToSeason, todayIso, type Season } from '../domain/calc.js';
 import { RECURRENCE_LABELS, TASK_RECURRENCES } from '../domain/recurrence.js';
 import type {
   Asset,
@@ -21,7 +21,7 @@ import type {
   TaskRecurrence,
   ShoppingList,
 } from '../domain/types.js';
-import type { TKey } from '../i18n/index.js';
+import { getLang, type TKey } from '../i18n/index.js';
 import { defaultProjectPotId } from '../storage/monthly.js';
 import { deleteRecord, newId, saveRecord } from '../storage/repository.js';
 import { data, type Snapshot } from '../storage/snapshot.js';
@@ -217,6 +217,7 @@ const payments: EntityEditor = {
   titleEdit: 'editor.paymentEdit',
   fields: (d): FieldDef[] => [
     { key: 'name', label: 'f.name', kind: 'text' },
+    { key: 'provider', label: 'f.provider', kind: 'text' },
     { key: 'category', label: 'f.category', kind: 'select', options: CATEGORY_OPTIONS },
     { key: 'owner', label: 'f.owner', kind: 'select', options: OWNER_OPTIONS },
     { key: 'yourShare', label: 'f.yourShare', kind: 'number' },
@@ -230,6 +231,7 @@ const payments: EntityEditor = {
     const payment = d.payments.find((item) => item.id === id);
     return {
       name: payment?.name ?? '',
+      provider: payment?.provider ?? '',
       category: payment?.category ?? 'bill',
       owner: payment?.owner ?? 'shared',
       // Empty means the share follows the split in Settings.
@@ -244,6 +246,7 @@ const payments: EntityEditor = {
   save: async (id, values) => {
     const name = (values.name ?? '').trim();
     if (name === '') return 'editor.errName';
+    const provider = (values.provider ?? '').trim();
     const amountOre = parseOre(values.amount);
     if (amountOre === null) return 'editor.errAmount';
 
@@ -275,6 +278,7 @@ const payments: EntityEditor = {
     const record: Payment = {
       id: id ?? newId(),
       name,
+      ...(provider !== '' ? { provider } : {}),
       amountOre,
       frequency,
       category: CATEGORIES.includes(values.category as PaymentCategory) ? (values.category as PaymentCategory) : 'other',
@@ -684,6 +688,15 @@ const projectGoals: EntityEditor = {
 const RECURRENCES = TASK_RECURRENCES;
 const RECURRENCE_OPTIONS = RECURRENCES.map((value) => ({ value, label: RECURRENCE_LABELS[value] }));
 
+/** Month names for the season pickers, in the app's language. */
+function monthOptions(): { value: string; text: string }[] {
+  const format = new Intl.DateTimeFormat(getLang() === 'sv' ? 'sv-SE' : 'en-GB', { month: 'long' });
+  return Array.from({ length: 12 }, (_, index) => {
+    const name = format.format(new Date(2026, index, 1));
+    return { value: String(index + 1), text: name.charAt(0).toUpperCase() + name.slice(1) };
+  });
+}
+
 const maintenance: EntityEditor = {
   titleNew: 'editor.taskNew',
   titleEdit: 'editor.taskEdit',
@@ -692,6 +705,8 @@ const maintenance: EntityEditor = {
     { key: 'category', label: 'f.category', kind: 'text' },
     { key: 'nextDue', label: 'f.nextDue', kind: 'date' },
     { key: 'recurrence', label: 'f.recurrence', kind: 'select', options: RECURRENCE_OPTIONS },
+    { key: 'seasonFrom', label: 'f.seasonFrom', kind: 'select', options: [{ value: '', label: 'f.seasonAll' }, ...monthOptions()] },
+    { key: 'seasonTo', label: 'f.seasonTo', kind: 'select', options: [{ value: '', label: 'f.seasonAll' }, ...monthOptions()] },
     { key: 'assignee', label: 'f.responsible', kind: 'select', options: OWNER_OPTIONS },
     {
       key: 'equipment',
@@ -707,6 +722,8 @@ const maintenance: EntityEditor = {
       category: task?.category ?? '',
       nextDue: task?.nextDue ?? todayIso(),
       recurrence: task?.recurrence ?? 'yearly',
+      seasonFrom: task?.fromMonth === undefined ? '' : String(task.fromMonth),
+      seasonTo: task?.toMonth === undefined ? '' : String(task.toMonth),
       assignee: task?.assignee ?? 'you',
       equipment: task?.equipmentId ?? '',
     };
@@ -722,6 +739,10 @@ const maintenance: EntityEditor = {
     const assignee = values.assignee as Owner;
     if (!OWNERS.includes(assignee)) return 'editor.errChoice';
     if (values.equipment && !data().equipment.some((item) => item.id === values.equipment)) return 'editor.errChoice';
+    const fromMonth = values.seasonFrom ? Number(values.seasonFrom) : undefined;
+    const toMonth = values.seasonTo ? Number(values.seasonTo) : undefined;
+    if ((fromMonth === undefined) !== (toMonth === undefined)) return 'editor.errChoice';
+    const season: Season = { fromMonth, toMonth };
 
     // Keeps the "opens balance" link of the built-in balance task when its details are edited.
     const existing = data().maintenance.find((item) => item.id === id);
@@ -729,9 +750,10 @@ const maintenance: EntityEditor = {
       id: id ?? newId(),
       title,
       category,
-      nextDue: values.nextDue,
+      nextDue: snapToSeason(values.nextDue, season),
       recurrence,
       assignee,
+      ...(fromMonth !== undefined && toMonth !== undefined ? { fromMonth, toMonth } : {}),
       ...(values.equipment ? { equipmentId: values.equipment } : {}),
       ...(existing?.opens ? { opens: existing.opens } : {}),
     };
