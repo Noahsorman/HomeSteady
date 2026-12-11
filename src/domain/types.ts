@@ -2,6 +2,7 @@ export type Frequency = 'monthly' | 'quarterly' | 'yearly';
 
 /** How often an upkeep task repeats. Longer than payments: some things are done every 10 years. */
 export type TaskRecurrence =
+  | 'every2w'
   | 'monthly'
   | 'every2m'
   | 'quarterly'

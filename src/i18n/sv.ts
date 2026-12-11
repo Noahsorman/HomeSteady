@@ -311,6 +311,7 @@ export const sv: Record<keyof typeof en, string> = {
   'money.resultAfterSavings': 'Efter sparande',
   'money.monthCardHint': 'Per månad. Sista siffran inkluderar sparandet på {savings} i månaden.',
   'freq.every2m': 'Varannan månad',
+  'freq.every2w': 'Varannan vecka',
   'f.installed': 'Installerad (år)',
   'f.lifespan': 'Förväntad livslängd (år)',
   'house.installedIn': 'Installerad {year}',

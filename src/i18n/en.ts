@@ -308,6 +308,7 @@ export const en = {
   'money.resultAfterSavings': 'After savings',
   'money.monthCardHint': 'Per month. The last figure includes savings of {savings} a month.',
   'freq.every2m': 'Every 2nd month',
+  'freq.every2w': 'Every 2nd week',
   'f.installed': 'Installed (year)',
   'f.lifespan': 'Expected life (years)',
   'house.installedIn': 'Installed {year}',

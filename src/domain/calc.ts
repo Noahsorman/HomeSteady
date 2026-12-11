@@ -196,6 +196,7 @@ export type RepeatingRecurrence = Exclude<TaskRecurrence, 'once'>;
 /** Months between two occurrences of a repeating task. Payment frequencies fit in here too. */
 export const RECURRENCE_MONTHS: Record<RepeatingRecurrence, number> = {
   monthly: 1,
+  every2w: 0,
   every2m: 2,
   quarterly: 3,
   halfYearly: 6,
@@ -207,9 +208,19 @@ export const RECURRENCE_MONTHS: Record<RepeatingRecurrence, number> = {
   every10y: 120,
 };
 
+/** Biweekly tasks step by days; every other recurrence steps by months (RECURRENCE_MONTHS). */
+const RECURRENCE_DAYS: Partial<Record<RepeatingRecurrence, number>> = { every2w: 14 };
+
+/** One step forward (sign 1) or back (sign -1) in a recurrence. */
+function stepIso(iso: string, recurrence: RepeatingRecurrence, sign: 1 | -1): string {
+  const days = RECURRENCE_DAYS[recurrence];
+  if (days !== undefined) return addDaysIso(iso, sign * days);
+  return addMonthsIso(iso, sign * RECURRENCE_MONTHS[recurrence]);
+}
+
 /** The next due date after a completed occurrence, counted from the scheduled date. */
 export function nextDueAfter(dueIso: string, recurrence: RepeatingRecurrence): string {
-  return addMonthsIso(dueIso, RECURRENCE_MONTHS[recurrence]);
+  return stepIso(dueIso, recurrence, 1);
 }
 
 /** The months a task applies in. Without both months it applies all year. */
@@ -247,7 +258,7 @@ export function canCompleteTask(task: { nextDue: string; recurrence: TaskRecurre
 
 /** The first day a recurring task can be ticked: one interval before it's due. */
 export function completableFrom(nextDue: string, recurrence: RepeatingRecurrence): string {
-  return addMonthsIso(nextDue, -RECURRENCE_MONTHS[recurrence]);
+  return stepIso(nextDue, recurrence, -1);
 }
 
 /**

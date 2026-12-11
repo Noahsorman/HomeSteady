@@ -20,10 +20,20 @@ function seasonLabel(task: MaintenanceTask): string {
 function taskRow(task: MaintenanceTask): string {
   const attrs = openAttrs('maintenance', task.id);
   const season = seasonLabel(task);
+  const equipment = task.equipmentId ? data().equipment.find((item) => item.id === task.equipmentId)?.name : undefined;
   return row({
     leading: taskCheck(task),
     title: task.title,
-    sub: `${dueText(calc.daysUntil(task.nextDue))} · ${task.category} · ${t(RECURRENCE_LABELS[task.recurrence])}${season ? ` · ${season}` : ''} · ${ownerLabel(task.assignee)}`,
+    sub: [
+      dueText(calc.daysUntil(task.nextDue)),
+      equipment,
+      task.category,
+      t(RECURRENCE_LABELS[task.recurrence]),
+      season,
+      ownerLabel(task.assignee),
+    ]
+      .filter((part): part is string => part !== undefined && part !== '')
+      .join(' · '),
     attrs,
   });
 }
